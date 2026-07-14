@@ -1,0 +1,369 @@
+🚨 CRITICAL INSTRUCTIONS — READ BEFORE WRITING ANY CODE
+
+You are continuing the EXISTING enterprise SaaS platform Atlas OS.
+
+Mission 1 through Mission 5 are COMPLETE.
+
+DO NOT rewrite existing code.
+
+DO NOT redesign the UI.
+
+DO NOT modify existing architecture.
+
+DO NOT change APIs.
+
+DO NOT implement Deployment.
+
+DO NOT implement GitHub.
+
+DO NOT implement external AI providers.
+
+ONLY extend the platform.
+
+====================================================
+
+MISSION
+
+M-006
+
+WORKFLOW ENGINE
+
+====================================================
+
+OBJECTIVE
+
+Atlas OS already understands projects.
+
+Atlas already reasons.
+
+Now Atlas needs an orchestration layer.
+
+Build a Workflow Engine that coordinates all future platform operations.
+
+This engine will orchestrate every process in Atlas OS.
+
+====================================================
+
+WORKFLOW ENGINE
+
+Create
+
+Workflow Engine
+
+Workflow Registry
+
+Workflow Runner
+
+Workflow Builder
+
+Workflow Context
+
+Workflow State
+
+Workflow History
+
+Workflow Validation
+
+Workflow Persistence
+
+Workflow Events
+
+Workflow Scheduler
+
+====================================================
+
+WORKFLOW STEP SYSTEM
+
+Support reusable workflow steps.
+
+Each step should expose
+
+initialize()
+
+execute()
+
+validate()
+
+rollback()
+
+retry()
+
+timeout()
+
+health()
+
+====================================================
+
+WORKFLOW STATES
+
+Support
+
+Draft
+
+Pending
+
+Running
+
+Waiting
+
+Paused
+
+Completed
+
+Failed
+
+Cancelled
+
+Retrying
+
+====================================================
+
+WORKFLOW TYPES
+
+Create empty workflow templates.
+
+Project Analysis Workflow
+
+AI Context Workflow
+
+Decision Workflow
+
+Smart Question Workflow
+
+Deployment Planning Workflow
+
+Deployment Workflow
+
+Validation Workflow
+
+Monitoring Workflow
+
+Cost Optimization Workflow
+
+Migration Workflow
+
+====================================================
+
+STEP TYPES
+
+Support
+
+Decision Step
+
+Condition Step
+
+Input Step
+
+Approval Step
+
+Action Step
+
+Validation Step
+
+Notification Step
+
+Delay Step
+
+Retry Step
+
+Rollback Step
+
+====================================================
+
+WORKFLOW CONTEXT
+
+Every workflow must receive
+
+Project
+
+Knowledge Graph
+
+AI Context
+
+Decision Results
+
+Project Metadata
+
+Workflow Variables
+
+====================================================
+
+WORKFLOW EXECUTION
+
+Support
+
+Sequential execution
+
+Conditional execution
+
+Parallel execution
+
+Manual approval
+
+Pause
+
+Resume
+
+Cancel
+
+Retry
+
+Rollback
+
+====================================================
+
+EVENT INTEGRATION
+
+Integrate with the existing Event Bus.
+
+Publish events for every workflow transition.
+
+====================================================
+
+DATABASE
+
+Persist
+
+Workflow Definitions
+
+Workflow Runs
+
+Workflow State
+
+Workflow History
+
+Workflow Variables
+
+====================================================
+
+REST API
+
+Create
+
+/workflows
+
+/workflows/{id}
+
+/workflow-runs
+
+/workflow-definitions
+
+====================================================
+
+UI
+
+Create a Workflow Dashboard.
+
+Display
+
+Workflow Graph
+
+Current Step
+
+Progress
+
+History
+
+Variables
+
+Logs
+
+Status
+
+Execution Time
+
+====================================================
+
+PLUGIN SUPPORT
+
+Allow future plugins to register
+
+Workflow Steps
+
+Workflow Templates
+
+Workflow Actions
+
+====================================================
+
+DOCUMENTATION
+
+Generate
+
+WorkflowEngine.md
+
+WorkflowArchitecture.md
+
+WorkflowSDK.md
+
+WorkflowExamples.md
+
+====================================================
+
+QUALITY
+
+Strict TypeScript
+
+SOLID
+
+State Pattern
+
+Strategy Pattern
+
+Command Pattern
+
+Factory Pattern
+
+Dependency Injection
+
+No duplicate code
+
+====================================================
+
+IMPORTANT
+
+DO NOT IMPLEMENT
+
+Deployment
+
+GitHub
+
+Hosting Providers
+
+OpenAI
+
+Gemini
+
+Claude
+
+Smart Questions
+
+Cloud Providers
+
+Monitoring
+
+Only build the orchestration engine.
+
+====================================================
+
+FINAL VALIDATION
+
+Verify
+
+✓ Existing functionality works
+
+✓ Knowledge Graph works
+
+✓ Decision Engine works
+
+✓ Workflow Engine works
+
+✓ Workflow Dashboard works
+
+✓ Workflow APIs work
+
+✓ No TypeScript errors
+
+✓ No build errors
+
+Mission 6 must prepare Atlas OS for Smart Question Engine (Mission 7).

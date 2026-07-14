@@ -7,6 +7,7 @@ import healthRouter from "../health";
 import intelligenceRouter from "./intelligence";
 import graphRouter from "./graph";
 import aiEngineRouter from "./ai-engine";
+import workflowsRouter from "./workflows";
 
 const router = Router();
 
@@ -18,6 +19,8 @@ router.use("/projects/:id/intelligence", intelligenceRouter);
 router.use("/projects/:id/graph", graphRouter);
 // AI Engine routes are nested under projects
 router.use("/projects/:id/ai-engine", aiEngineRouter);
+// Workflow routes
+router.use("/", workflowsRouter);
 router.use("/dashboard", dashboardRouter);
 router.use("/platform", platformRouter);
 router.use("/settings", settingsRouter);

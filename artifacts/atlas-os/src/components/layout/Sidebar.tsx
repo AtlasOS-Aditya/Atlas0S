@@ -1,10 +1,11 @@
 import { Link, useLocation } from "wouter"
-import { Activity, Box, HardDrive, Settings, Search, Menu, Database } from "lucide-react"
+import { Activity, Box, Settings, Database, GitBranch } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: Activity },
   { href: "/projects", label: "Projects", icon: Box },
+  { href: "/workflows", label: "Workflows", icon: GitBranch },
   { href: "/settings", label: "System", icon: Settings },
 ]
 
