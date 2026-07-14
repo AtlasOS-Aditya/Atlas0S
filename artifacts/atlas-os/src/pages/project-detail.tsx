@@ -10,6 +10,7 @@ import { formatBytes, formatDate } from "@/lib/utils"
 import { Box, HardDrive, UploadCloud, Folder, File, FileText, ChevronRight, Activity, Trash2, Archive, ArchiveRestore } from "lucide-react"
 import { toast } from "sonner"
 import { IntelligencePanel } from "@/components/intelligence/IntelligencePanel"
+import { KnowledgeGraphPanel } from "@/components/knowledge-graph/KnowledgeGraphPanel"
 interface FileNode { name: string; path: string; type: "file" | "directory"; extension?: string | null; sizeBytes?: number | null; children?: FileNode[] | null }
 
 export default function ProjectDetail() {
@@ -131,6 +132,9 @@ export default function ProjectDetail() {
           <TabsTrigger value="intelligence" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 px-4 text-xs font-mono uppercase tracking-wider">
             Intelligence
           </TabsTrigger>
+          <TabsTrigger value="graph" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 px-4 text-xs font-mono uppercase tracking-wider">
+            Knowledge Graph
+          </TabsTrigger>
           <TabsTrigger value="files" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 px-4 text-xs font-mono uppercase tracking-wider">
             File Tree
           </TabsTrigger>
@@ -141,6 +145,9 @@ export default function ProjectDetail() {
         <div className="pt-4">
           <TabsContent value="intelligence" className="mt-0 outline-none">
             <IntelligencePanel projectId={id} />
+          </TabsContent>
+          <TabsContent value="graph" className="mt-0 outline-none">
+            <KnowledgeGraphPanel projectId={id} />
           </TabsContent>
           <TabsContent value="files" className="mt-0 outline-none">
             <Card className="border-muted bg-card/50">

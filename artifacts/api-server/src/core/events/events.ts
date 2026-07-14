@@ -165,6 +165,29 @@ export interface AnalysisFailedEvent extends AtlasEvent {
   readonly error: string;
 }
 
+// ─── Knowledge Graph Events ───────────────────────────────────────────────────
+
+export interface GraphBuildStartedEvent extends AtlasEvent {
+  readonly type: "GraphBuildStarted";
+  readonly projectId: string;
+  readonly graphId: string;
+}
+
+export interface GraphBuildCompletedEvent extends AtlasEvent {
+  readonly type: "GraphBuildCompleted";
+  readonly projectId: string;
+  readonly graphId: string;
+  readonly nodeCount: number;
+  readonly relationshipCount: number;
+}
+
+export interface GraphBuildFailedEvent extends AtlasEvent {
+  readonly type: "GraphBuildFailed";
+  readonly projectId: string;
+  readonly graphId: string;
+  readonly error: string;
+}
+
 // ─── System Events ────────────────────────────────────────────────────────────
 
 export interface SystemStartedEvent extends AtlasEvent {
@@ -196,6 +219,9 @@ export type AtlasEventMap = {
   AnalysisStarted: AnalysisStartedEvent;
   AnalysisCompleted: AnalysisCompletedEvent;
   AnalysisFailed: AnalysisFailedEvent;
+  GraphBuildStarted: GraphBuildStartedEvent;
+  GraphBuildCompleted: GraphBuildCompletedEvent;
+  GraphBuildFailed: GraphBuildFailedEvent;
   DeploymentRequested: DeploymentRequestedEvent;
   SystemStarted: SystemStartedEvent;
   SystemShuttingDown: SystemShuttingDownEvent;
