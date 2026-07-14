@@ -57,8 +57,9 @@ export function useBuildContext(projectId: string) {
         body: JSON.stringify({}),
       })
       if (!res.ok) {
-        const json = await res.json() as { error?: string }
-        throw new Error(json.error ?? "Failed to trigger context build")
+        const json = await res.json() as { error?: { message?: string } | string }
+        const msg = typeof json.error === "string" ? json.error : json.error?.message
+        throw new Error(msg ?? "Failed to trigger context build")
       }
       return res.json()
     },
@@ -81,8 +82,9 @@ export function useAnalyzeDecisions(projectId: string) {
         body: JSON.stringify({}),
       })
       if (!res.ok) {
-        const json = await res.json() as { error?: string }
-        throw new Error(json.error ?? "Failed to analyze decisions")
+        const json = await res.json() as { error?: { message?: string } | string }
+        const msg = typeof json.error === "string" ? json.error : json.error?.message
+        throw new Error(msg ?? "Failed to analyze decisions")
       }
       return res.json()
     },

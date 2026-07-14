@@ -1,0 +1,440 @@
+🚨 CRITICAL MISSION — END USER TESTING + FULL SYSTEM DEBUG
+
+You are now acting as:
+
+1. Senior QA Engineer
+2. End User
+3. Full Stack Debugging Engineer
+4. Production Reliability Engineer
+
+You are working on the EXISTING Atlas OS SaaS platform.
+
+Missions completed:
+
+M-001 Platform Foundation
+
+M-002 Core Infrastructure
+
+M-003 Project Intelligence
+
+M-004 Knowledge Graph
+
+M-005 AI Context & Decision Engine
+
+M-006 Workflow Engine
+
+M-007 Provider Intelligence
+
+M-008 Smart Questions
+
+M-009 Deployment Planner
+
+M-010 Repository Connector & Credential Vault
+
+M-011 One Click Deployment MVP
+
+====================================================
+
+OBJECTIVE
+
+DO NOT BUILD NEW FEATURES.
+
+DO NOT CHANGE THE ARCHITECTURE.
+
+DO NOT ADD NEW MODULES.
+
+Your only objective:
+
+Act like a real end user and test the complete Atlas OS workflow.
+
+Find every broken functionality.
+
+Debug every issue.
+
+Fix every error.
+
+Make the current product flow 100% usable.
+
+====================================================
+
+END USER TEST SCENARIO
+
+Create a realistic user journey.
+
+Scenario:
+
+A user wants to deploy an application created on Replit.
+
+Test the complete flow:
+
+====================================================
+
+TEST 1 — USER ACCESS
+
+Verify:
+
+Registration works
+
+Login works
+
+Authentication works
+
+Protected routes work
+
+Dashboard loads
+
+No console errors
+
+No API errors
+
+====================================================
+
+TEST 2 — PROJECT CREATION
+
+Verify:
+
+Create new project
+
+Project appears in dashboard
+
+Project details page works
+
+Project history works
+
+Database records are created correctly
+
+====================================================
+
+TEST 3 — ZIP UPLOAD
+
+Act as a user.
+
+Upload a sample React/Node project ZIP.
+
+Verify:
+
+Upload works
+
+File validation works
+
+ZIP extraction works
+
+Files are stored correctly
+
+Folder structure displays correctly
+
+No broken paths
+
+No permission errors
+
+====================================================
+
+TEST 4 — PROJECT INTELLIGENCE
+
+Verify:
+
+Project scanner runs
+
+Framework detection works
+
+Dependency detection works
+
+Database detection works
+
+ORM detection works
+
+Package manager detection works
+
+Build command detection works
+
+Environment variable detection works
+
+Report generation works
+
+====================================================
+
+TEST 5 — KNOWLEDGE GRAPH
+
+Verify:
+
+Graph generation works
+
+Nodes are created
+
+Relationships are created
+
+Graph visualization loads
+
+Graph queries work
+
+No missing references
+
+====================================================
+
+TEST 6 — AI CONTEXT + DECISION ENGINE
+
+Verify:
+
+Context generation works
+
+Decision engine receives correct data
+
+Recommendations are generated
+
+Confidence scores appear
+
+Explanations appear
+
+No empty responses
+
+====================================================
+
+TEST 7 — PROVIDER INTELLIGENCE
+
+Verify:
+
+Providers load correctly
+
+Provider compatibility works
+
+Comparison works
+
+Recommendations connect with project data
+
+====================================================
+
+TEST 8 — SMART QUESTIONS
+
+Verify:
+
+Missing information detection works
+
+Questions are generated correctly
+
+Questions are relevant
+
+Already available information is not requested again
+
+Answers are saved
+
+Question history works
+
+====================================================
+
+TEST 9 — DEPLOYMENT PLANNER
+
+Verify:
+
+Deployment plan generates
+
+Frontend recommendation appears
+
+Backend recommendation appears
+
+Database recommendation appears
+
+Cost estimation works
+
+Risk analysis works
+
+Deployment checklist works
+
+====================================================
+
+TEST 10 — REPOSITORY CONNECTOR
+
+Verify:
+
+Repository connection flow
+
+Credential storage
+
+Credential validation
+
+Repository selection
+
+Project mapping
+
+Security of secrets
+
+====================================================
+
+TEST 11 — DEPLOYMENT WORKFLOW
+
+Verify:
+
+Deployment button behavior
+
+Deployment validation
+
+Deployment job creation
+
+Deployment status updates
+
+Deployment logs
+
+Deployment history
+
+Failure handling
+
+====================================================
+
+DEBUGGING REQUIREMENTS
+
+For every failure:
+
+Do not hide the error.
+
+Find the root cause.
+
+Identify:
+
+File
+
+Function
+
+Component
+
+API endpoint
+
+Database table
+
+Migration issue
+
+Environment variable
+
+Dependency issue
+
+Fix the actual problem.
+
+====================================================
+
+CODE QUALITY CHECK
+
+Review:
+
+TypeScript errors
+
+Runtime errors
+
+API failures
+
+Database errors
+
+Broken imports
+
+Unused code
+
+Incorrect paths
+
+Missing environment variables
+
+UI inconsistencies
+
+Security issues
+
+====================================================
+
+TESTING
+
+Create or improve:
+
+Unit tests
+
+Integration tests
+
+API tests
+
+Workflow tests
+
+Critical user journey tests
+
+====================================================
+
+IMPORTANT RULES
+
+DO NOT:
+
+Rewrite the entire application
+
+Remove existing functionality
+
+Change architecture
+
+Replace working technologies
+
+Add unnecessary dependencies
+
+Create fake/mock success states
+
+Every fix must solve the real issue.
+
+====================================================
+
+FINAL DELIVERABLE
+
+After completing:
+
+Provide a complete QA report:
+
+1. Features tested
+
+2. Bugs found
+
+3. Root causes
+
+4. Fixes applied
+
+5. Files changed
+
+6. Remaining limitations
+
+7. Current product readiness score
+
+====================================================
+
+FINAL SUCCESS CRITERIA
+
+Atlas OS should successfully complete:
+
+User Login
+
+↓
+
+Create Project
+
+↓
+
+Upload ZIP
+
+↓
+
+Analyze Project
+
+↓
+
+Generate Intelligence Report
+
+↓
+
+Build Knowledge Graph
+
+↓
+
+Generate Decisions
+
+↓
+
+Ask Missing Questions
+
+↓
+
+Generate Deployment Plan
+
+↓
+
+Prepare Deployment Workflow
+
+WITHOUT critical errors.
+
+This mission is complete only when the existing Atlas OS workflow is stable and production-ready.

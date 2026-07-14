@@ -5,8 +5,11 @@ const BASE = `${import.meta.env.BASE_URL}api/v1/deployments`.replace(/\/+/g, "/"
 
 async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(path, options);
-  const json = await res.json() as { success: boolean; data?: T; error?: string };
-  if (!json.success) throw new Error(json.error ?? "API error");
+  const json = await res.json() as { success: boolean; data?: T; error?: { message?: string } | string };
+  if (!json.success) {
+    const msg = typeof json.error === "string" ? json.error : json.error?.message;
+    throw new Error(msg ?? "API error");
+  }
   return json.data as T;
 }
 

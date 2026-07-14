@@ -57,8 +57,9 @@ export function useBuildGraph(projectId: string) {
         body: JSON.stringify({ intelligenceId }),
       })
       if (!res.ok) {
-        const json = await res.json() as { error?: string }
-        throw new Error(json.error ?? "Failed to trigger graph build")
+        const json = await res.json() as { error?: { message?: string } | string }
+        const msg = typeof json.error === "string" ? json.error : json.error?.message
+        throw new Error(msg ?? "Failed to trigger graph build")
       }
       return res.json()
     },
