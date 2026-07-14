@@ -219,6 +219,61 @@ export interface AIAnalysisCompletedEvent extends AtlasEvent {
   readonly overallConfidence: number;
 }
 
+// ─── Workflow Events ──────────────────────────────────────────────────────────
+
+export interface WorkflowStartedEvent extends AtlasEvent {
+  readonly type: "WorkflowStarted";
+  readonly runId: string;
+  readonly definitionId: string;
+  readonly projectId?: string;
+}
+
+export interface WorkflowCompletedEvent extends AtlasEvent {
+  readonly type: "WorkflowCompleted";
+  readonly runId: string;
+}
+
+export interface WorkflowFailedEvent extends AtlasEvent {
+  readonly type: "WorkflowFailed";
+  readonly runId: string;
+  readonly error: string;
+}
+
+export interface WorkflowCancelledEvent extends AtlasEvent {
+  readonly type: "WorkflowCancelled";
+  readonly runId: string;
+}
+
+export interface WorkflowPausedEvent extends AtlasEvent {
+  readonly type: "WorkflowPaused";
+  readonly runId: string;
+}
+
+export interface WorkflowResumedEvent extends AtlasEvent {
+  readonly type: "WorkflowResumed";
+  readonly runId: string;
+}
+
+export interface WorkflowStepCompletedEvent extends AtlasEvent {
+  readonly type: "WorkflowStepCompleted";
+  readonly runId: string;
+  readonly stepId: string;
+  readonly stepName: string;
+  readonly stepIndex: number;
+  readonly status: string;
+  readonly durationMs: number;
+}
+
+export interface WorkflowStepFailedEvent extends AtlasEvent {
+  readonly type: "WorkflowStepFailed";
+  readonly runId: string;
+  readonly stepId: string;
+  readonly stepName: string;
+  readonly stepIndex: number;
+  readonly status: string;
+  readonly durationMs: number;
+}
+
 // ─── System Events ────────────────────────────────────────────────────────────
 
 export interface SystemStartedEvent extends AtlasEvent {
@@ -260,6 +315,14 @@ export type AtlasEventMap = {
   AIContextBuildCompleted: AIContextBuildCompletedEvent;
   AIContextBuildFailed: AIContextBuildFailedEvent;
   AIAnalysisCompleted: AIAnalysisCompletedEvent;
+  WorkflowStarted: WorkflowStartedEvent;
+  WorkflowCompleted: WorkflowCompletedEvent;
+  WorkflowFailed: WorkflowFailedEvent;
+  WorkflowCancelled: WorkflowCancelledEvent;
+  WorkflowPaused: WorkflowPausedEvent;
+  WorkflowResumed: WorkflowResumedEvent;
+  WorkflowStepCompleted: WorkflowStepCompletedEvent;
+  WorkflowStepFailed: WorkflowStepFailedEvent;
 };
 
 export type AtlasEventType = keyof AtlasEventMap;
