@@ -8,3 +8,4 @@ export * from "./project-ai-context";
 export * from "./workflow";
 export * from "./provider";
 export * from "./deployment";
+export * from "./deployment-plan";

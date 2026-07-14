@@ -1,0 +1,367 @@
+🚨 CRITICAL INSTRUCTIONS — READ BEFORE WRITING ANY CODE
+
+You are continuing the EXISTING enterprise SaaS platform Atlas OS.
+
+Mission 1 through Mission 8 are COMPLETE.
+
+This is an EXISTING production application.
+
+DO NOT rewrite any existing architecture.
+
+DO NOT modify existing functionality.
+
+DO NOT redesign the UI.
+
+DO NOT refactor working modules.
+
+ONLY extend the platform.
+
+====================================================
+
+MISSION
+
+M-009
+
+DEPLOYMENT PLANNER (MVP)
+
+====================================================
+
+OBJECTIVE
+
+Atlas OS already:
+
+✓ Uploads projects
+
+✓ Extracts ZIP files
+
+✓ Builds Project Intelligence
+
+✓ Builds a Knowledge Graph
+
+✓ Generates AI Context
+
+✓ Makes Decisions
+
+✓ Understands Providers
+
+✓ Calculates Deployment Readiness
+
+✓ Generates Smart Questions
+
+Now build the first customer-facing Deployment Planner.
+
+The Deployment Planner must create a complete deployment plan WITHOUT deploying anything.
+
+====================================================
+
+DEPLOYMENT PLAN GENERATOR
+
+Create a Deployment Planner that combines
+
+Project Intelligence
+
+Knowledge Graph
+
+Decision Engine
+
+Provider Intelligence
+
+Deployment Readiness
+
+User Answers
+
+Generate ONE complete deployment plan.
+
+====================================================
+
+DEPLOYMENT PLAN
+
+Generate
+
+Frontend Provider
+
+Backend Provider
+
+Database Provider
+
+Storage Provider
+
+Authentication Provider
+
+AI Provider (if required)
+
+====================================================
+
+PLAN DETAILS
+
+Every recommendation must include
+
+Provider Name
+
+Reason
+
+Compatibility Score
+
+Confidence Score
+
+Estimated Cost
+
+Estimated Build Time
+
+Estimated Deployment Time
+
+Alternative Providers
+
+Pros
+
+Cons
+
+Trade-offs
+
+====================================================
+
+PROJECT SUMMARY
+
+Display
+
+Detected Frameworks
+
+Frontend
+
+Backend
+
+Database
+
+ORM
+
+Package Manager
+
+Environment Variables
+
+Missing Secrets
+
+Deployment Readiness
+
+====================================================
+
+DEPLOYMENT STEPS
+
+Generate an ordered deployment checklist.
+
+Example
+
+Step 1
+
+Create Neon Database
+
+Step 2
+
+Connect GitHub Repository
+
+Step 3
+
+Configure Environment Variables
+
+Step 4
+
+Deploy Backend
+
+Step 5
+
+Deploy Frontend
+
+Step 6
+
+Verify Health
+
+====================================================
+
+ENVIRONMENT VARIABLES
+
+Display
+
+Detected Variables
+
+Missing Variables
+
+Required Variables
+
+Optional Variables
+
+Allow users to enter missing values.
+
+Do NOT expose secret values.
+
+====================================================
+
+COST ESTIMATOR
+
+Estimate
+
+Monthly Cost
+
+Free Tier Eligibility
+
+Expected Scaling Limits
+
+====================================================
+
+RISK ANALYZER
+
+Display
+
+Deployment Risks
+
+Configuration Risks
+
+Security Risks
+
+Missing Dependencies
+
+Missing Services
+
+Provide mitigation recommendations.
+
+====================================================
+
+USER INTERFACE
+
+Create a Deployment Planner page.
+
+Include
+
+Project Summary
+
+Deployment Readiness
+
+Deployment Plan
+
+Deployment Checklist
+
+Environment Variables
+
+Estimated Cost
+
+Risk Analysis
+
+Recommended Providers
+
+"Generate Deployment Plan" button
+
+"Deploy" button (disabled)
+
+The Deploy button must remain disabled.
+
+No deployment should occur in this mission.
+
+====================================================
+
+REST API
+
+Create
+
+/deployment-plan
+
+/deployment-plan/generate
+
+/deployment-plan/history
+
+/deployment-plan/{id}
+
+====================================================
+
+DATABASE
+
+Persist
+
+Deployment Plans
+
+Deployment History
+
+Deployment Recommendations
+
+Cost Estimates
+
+Risk Reports
+
+====================================================
+
+EXPORT
+
+Allow exporting the deployment plan as
+
+PDF
+
+Markdown
+
+JSON
+
+====================================================
+
+IMPORTANT
+
+DO NOT IMPLEMENT
+
+Deployment
+
+GitHub OAuth
+
+Vercel API
+
+Render API
+
+Railway API
+
+Neon API
+
+Cloudflare API
+
+Provider authentication
+
+Cloud provisioning
+
+Only generate the deployment plan.
+
+====================================================
+
+QUALITY
+
+Strict TypeScript
+
+SOLID Principles
+
+Clean Architecture
+
+Reuse existing engines.
+
+Do NOT duplicate logic.
+
+====================================================
+
+FINAL VALIDATION
+
+Verify
+
+✓ Existing functionality still works
+
+✓ Project Intelligence works
+
+✓ Knowledge Graph works
+
+✓ Decision Engine works
+
+✓ Provider Intelligence works
+
+✓ Deployment Readiness works
+
+✓ Deployment Planner works
+
+✓ Deployment Plan exports work
+
+✓ No TypeScript errors
+
+✓ No build errors
+
+✓ No lint errors
+
+Mission 9 must end with a complete deployment plan that is ready for execution in Mission 10.
