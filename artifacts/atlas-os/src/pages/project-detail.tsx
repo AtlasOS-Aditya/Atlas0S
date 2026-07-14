@@ -22,8 +22,8 @@ export default function ProjectDetail() {
   if (!id) return null
 
   const { data: project, isLoading: isProjectLoading } = useGetProject(id, { query: { enabled: !!id, queryKey: getGetProjectQueryKey(id) } })
-  const { data: files, isLoading: isFilesLoading } = useGetProjectFiles(id, { query: { enabled: !!id } })
-  const { data: history, isLoading: isHistoryLoading } = useGetProjectHistory(id, { query: { enabled: !!id } })
+  const { data: files, isLoading: isFilesLoading } = useGetProjectFiles(id)
+  const { data: history, isLoading: isHistoryLoading } = useGetProjectHistory(id)
 
   const archiveMutation = useArchiveProject()
   const unarchiveMutation = useUnarchiveProject()

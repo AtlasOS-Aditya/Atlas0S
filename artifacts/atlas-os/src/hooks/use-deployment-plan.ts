@@ -73,8 +73,8 @@ export function useGeneratePlan(projectId: string | null) {
 
 export function useExportPlan() {
   return useMutation({
-    mutationFn: async ({ planId, format }: { planId: string; format: "json" | "markdown" }) => {
-      const url = `${BASE}/api/v1/projects/placeholder/deployment-plan/${planId}/export?format=${format}`;
+    mutationFn: async ({ planId, projectId, format }: { planId: string; projectId: string; format: "json" | "markdown" }) => {
+      const url = `${BASE}/api/v1/projects/${projectId}/deployment-plan/${planId}/export?format=${format}`;
       const res = await fetch(url);
       if (!res.ok) throw new Error("Export failed");
       const blob = await res.blob();

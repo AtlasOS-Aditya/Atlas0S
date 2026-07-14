@@ -199,7 +199,7 @@ export function DeploymentPlanDashboard({ projects }: Props) {
                 Generated {new Date(plan.generatedAt).toLocaleString()}
               </span>
             </div>
-            <PlanExportButtons planId={plan.id} />
+            <PlanExportButtons planId={plan.id} projectId={selectedProjectId!} />
           </div>
 
           {/* Tabs */}

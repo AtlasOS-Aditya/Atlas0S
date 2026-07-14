@@ -13,8 +13,11 @@ async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
   });
-  const json = (await res.json()) as { success: boolean; data?: T; error?: string };
-  if (!json.success) throw new Error(json.error ?? "Request failed");
+  const json = (await res.json()) as { success: boolean; data?: T; error?: { message?: string } | string };
+  if (!json.success) {
+    const msg = typeof json.error === "string" ? json.error : json.error?.message;
+    throw new Error(msg ?? "Request failed");
+  }
   return json.data as T;
 }
 

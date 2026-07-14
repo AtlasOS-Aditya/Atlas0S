@@ -10,3 +10,4 @@
 - [Atlas OS Mission 9 deployment planner](atlas-os-mission9.md) — plan generator, 5 engines, 2 DB tables, export (JSON/Markdown), lib/db must be built before api-server typecheck
 - [Atlas OS Mission 10 repo connector & vault](atlas-os-mission10.md) — AES-256-GCM credential vault, GitHub PAT browser, project settings linking, 3 new DB tables
 - [Atlas OS Mission 11 one-click deployment](atlas-os-mission11.md) — async Vercel/Render/Neon pipeline, fire-and-forget orchestrator, polling frontend, /deploy page
+- [Atlas OS QA Mission Results](atlas-os-qa-mission.md) — 5 bugs fixed: export placeholder, error format, /system page, buttonVariants, project-detail TS errors

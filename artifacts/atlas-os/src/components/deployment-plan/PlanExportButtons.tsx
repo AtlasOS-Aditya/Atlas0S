@@ -5,14 +5,15 @@ import { toast } from "sonner";
 
 interface Props {
   planId: string;
+  projectId: string;
 }
 
-export function PlanExportButtons({ planId }: Props) {
+export function PlanExportButtons({ planId, projectId }: Props) {
   const exportMutation = useExportPlan();
 
   const handleExport = (format: "json" | "markdown") => {
     exportMutation.mutate(
-      { planId, format },
+      { planId, projectId, format },
       {
         onSuccess: () => {
           toast.success(`Plan exported as ${format === "json" ? "JSON" : "Markdown"}`);
