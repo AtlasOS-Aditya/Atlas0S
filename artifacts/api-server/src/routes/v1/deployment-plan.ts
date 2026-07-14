@@ -53,6 +53,23 @@ deploymentPlanRouter.get("/deployment-plan/history", async (req: Request, res: R
   }
 });
 
+// ─── GET /projects/:id/deployment-plan/structured ────────────────────────────
+// M-012A.1 — Derives a focused StructuredDeploymentPlan from existing analysis.
+// Read-only: no state is created or modified. Must be declared before /:planId.
+
+deploymentPlanRouter.get("/deployment-plan/structured", async (req: Request, res: Response) => {
+  const { id: projectId } = req.params as { id: string };
+  try {
+    const plan = await deploymentPlanService.generateStructured(projectId);
+    res.json({ success: true, data: plan });
+    return;
+  } catch (err) {
+    logger.error({ err, projectId }, "Failed to generate structured deployment plan");
+    res.status(500).json({ success: false, error: "Failed to generate structured deployment plan" });
+    return;
+  }
+});
+
 // ─── GET /projects/:id/deployment-plan/:planId ───────────────────────────────
 // Returns a specific deployment plan by ID
 
@@ -69,22 +86,6 @@ deploymentPlanRouter.get("/deployment-plan/:planId", async (req: Request, res: R
   } catch (err) {
     logger.error({ err, planId }, "Failed to get deployment plan by ID");
     res.status(500).json({ success: false, error: "Failed to retrieve deployment plan" });
-    return;
-  }
-});
-
-// ─── POST /projects/:id/deployment-plan/structured ───────────────────────────
-// M-012A.1 — Generate a focused StructuredDeploymentPlan from existing analysis
-
-deploymentPlanRouter.post("/deployment-plan/structured", async (req: Request, res: Response) => {
-  const { id: projectId } = req.params as { id: string };
-  try {
-    const plan = await deploymentPlanService.generateStructured(projectId);
-    res.json({ success: true, data: plan });
-    return;
-  } catch (err) {
-    logger.error({ err, projectId }, "Failed to generate structured deployment plan");
-    res.status(500).json({ success: false, error: "Failed to generate structured deployment plan" });
     return;
   }
 });
