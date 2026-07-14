@@ -1,0 +1,209 @@
+🚨 CRITICAL INSTRUCTIONS
+
+This is an EXISTING production application.
+
+Mission 1–9 are COMPLETE.
+
+DO NOT redesign architecture.
+
+DO NOT refactor working modules.
+
+DO NOT modify existing UI unnecessarily.
+
+Reuse existing services, repositories, APIs and engines.
+
+Implement ONLY the Repository Connector & Credential Vault.
+
+====================================================
+
+MISSION
+
+M-010
+
+Repository Connector + Credential Vault
+
+====================================================
+
+OBJECTIVE
+
+Prepare Atlas OS for real deployments.
+
+Users must be able to connect repositories and securely store deployment credentials.
+
+NO deployment should happen in this mission.
+
+====================================================
+
+REPOSITORY SOURCES
+
+Support
+
+• Existing ZIP Upload
+
+• GitHub Repository
+
+Future providers should be extensible through the existing plugin architecture.
+
+====================================================
+
+GITHUB
+
+Implement
+
+• Connect GitHub Account
+
+• Browse Repositories
+
+• Search Repositories
+
+• Select Repository
+
+• Refresh Repository List
+
+Do NOT trigger deployments.
+
+====================================================
+
+CREDENTIAL VAULT
+
+Create secure encrypted storage for
+
+• GitHub Token
+
+• Vercel Token
+
+• Render API Key
+
+• Neon API Key
+
+Never expose secret values.
+
+Allow
+
+Create
+
+Update
+
+Delete
+
+Test Connection
+
+====================================================
+
+PROJECT LINKING
+
+Each Atlas Project should support
+
+ZIP Source
+
+GitHub Repository
+
+Branch
+
+Repository URL
+
+Default Branch
+
+====================================================
+
+PROJECT SETTINGS
+
+Allow users to configure
+
+Repository
+
+Branch
+
+Deployment Target
+
+Credential Set
+
+====================================================
+
+USER INTERFACE
+
+Create
+
+Repository Settings Page
+
+Credential Vault Page
+
+Repository Browser Modal
+
+Credential Status Cards
+
+Connection Test Results
+
+====================================================
+
+REST API
+
+/repositories
+
+/repositories/connect
+
+/repositories/list
+
+/credentials
+
+/credentials/test
+
+/project-settings
+
+====================================================
+
+DATABASE
+
+Persist
+
+Repositories
+
+Credential References
+
+Project Repository Mapping
+
+Connection Status
+
+====================================================
+
+IMPORTANT
+
+DO NOT IMPLEMENT
+
+Deployment
+
+GitHub Actions
+
+Vercel Deployment
+
+Render Deployment
+
+Neon Provisioning
+
+Cloud APIs
+
+Only prepare Atlas OS for deployment.
+
+====================================================
+
+FINAL VALIDATION
+
+Verify
+
+✓ Existing functionality still works
+
+✓ Repository connection works
+
+✓ Repository selection works
+
+✓ Credential Vault works
+
+✓ Secrets remain encrypted
+
+✓ No TypeScript errors
+
+✓ No build errors
+
+✓ No lint errors
+
+Mission 10 must prepare Atlas OS for One-Click Deployment.

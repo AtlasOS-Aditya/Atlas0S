@@ -14,6 +14,8 @@ import WorkflowsPage from '@/pages/workflows';
 import ProvidersPage from '@/pages/providers';
 import DeploymentPage from '@/pages/deployment';
 import DeploymentPlanPage from '@/pages/deployment-plan';
+import CredentialsPage from '@/pages/credentials';
+import RepositoriesPage from '@/pages/repositories';
 import NotFound from '@/pages/not-found';
 
 const queryClient = new QueryClient();
@@ -30,6 +32,8 @@ function Router() {
         <Route path="/providers" component={ProvidersPage} />
         <Route path="/deployment" component={DeploymentPage} />
         <Route path="/deployment-plan" component={DeploymentPlanPage} />
+        <Route path="/vault" component={CredentialsPage} />
+        <Route path="/repositories" component={RepositoriesPage} />
         <Route path="/settings" component={Settings} />
         <Route component={NotFound} />
       </Switch>

@@ -9,3 +9,6 @@ export * from "./workflow";
 export * from "./provider";
 export * from "./deployment";
 export * from "./deployment-plan";
+export * from "./repository";
+export * from "./credential";
+export * from "./project-settings";

@@ -11,6 +11,9 @@ import workflowsRouter from "./workflows";
 import providersRouter from "./providers";
 import deploymentRouter from "./deployment";
 import { deploymentPlanRouter } from "./deployment-plan";
+import credentialsRouter from "./credentials";
+import repositoriesRouter from "./repositories";
+import projectSettingsRouter from "./project-settings";
 
 const router = Router();
 
@@ -30,6 +33,12 @@ router.use("/", providersRouter);
 router.use("/projects/:id", deploymentRouter);
 // Deployment Planner routes (nested under projects)
 router.use("/projects/:id", deploymentPlanRouter);
+// M10: Credential Vault
+router.use("/credentials", credentialsRouter);
+// M10: Repository Connector
+router.use("/repositories", repositoriesRouter);
+// M10: Project Settings (nested under projects)
+router.use("/projects/:id/settings", projectSettingsRouter);
 router.use("/dashboard", dashboardRouter);
 router.use("/platform", platformRouter);
 router.use("/settings", settingsRouter);
