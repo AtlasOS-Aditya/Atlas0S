@@ -84,8 +84,13 @@ export default function UploadProject() {
       } else {
         let msg = "Upload failed"
         try {
-          const body = JSON.parse(xhr.responseText) as { message?: string; error?: string }
-          msg = body.message ?? body.error ?? msg
+          const body = JSON.parse(xhr.responseText) as {
+            message?: string
+            error?: string | { code?: string; message?: string }
+          }
+          const errField = body.error
+          const errMsg = typeof errField === "string" ? errField : errField?.message
+          msg = body.message ?? errMsg ?? msg
         } catch {
           // ignore parse error
         }

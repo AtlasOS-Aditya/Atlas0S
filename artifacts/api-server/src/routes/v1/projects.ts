@@ -139,11 +139,34 @@ router.get("/:id/history", async (req, res, next) => {
 router.post(
   "/:id/upload",
   uploadRateLimiter,
-  upload.single("file"),
+  // Run multer, catch its errors before they hit the generic handler
+  (req, res, next) => {
+    upload.single("file")(req, res, (err) => {
+      if (err) {
+        // multer errors have a `code` property (e.g. LIMIT_FILE_SIZE)
+        const isMulter = err instanceof multer.MulterError;
+        if (isMulter && err.code === "LIMIT_FILE_SIZE") {
+          res.status(413).json({
+            error: { code: "FILE_TOO_LARGE", message: "File exceeds the 100 MB limit." },
+          });
+          return;
+        }
+        if (isMulter) {
+          res.status(400).json({
+            error: { code: err.code, message: err.message },
+          });
+          return;
+        }
+        next(err);
+        return;
+      }
+      next();
+    });
+  },
   async (req, res, next) => {
     try {
       if (!req.file) {
-        res.status(400).json({ error: "NO_FILE", message: "No file uploaded", statusCode: 400 });
+        res.status(400).json({ error: { code: "NO_FILE", message: "No file uploaded" } });
         return;
       }
       const result = await uploadService.processZipUpload(req.params["id"] as string, req.file);
