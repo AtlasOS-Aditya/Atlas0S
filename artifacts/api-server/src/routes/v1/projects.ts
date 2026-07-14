@@ -24,7 +24,7 @@ const updateSchema = z.object({
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 100 * 1024 * 1024 }, // 100MB
+  limits: { fileSize: 300 * 1024 * 1024 }, // 300MB
   fileFilter(_req, file, cb) {
     if (file.originalname.toLowerCase().endsWith(".zip")) {
       cb(null, true);
@@ -147,7 +147,7 @@ router.post(
         const isMulter = err instanceof multer.MulterError;
         if (isMulter && err.code === "LIMIT_FILE_SIZE") {
           res.status(413).json({
-            error: { code: "FILE_TOO_LARGE", message: "File exceeds the 100 MB limit." },
+            error: { code: "FILE_TOO_LARGE", message: "File exceeds the 300 MB limit." },
           });
           return;
         }
