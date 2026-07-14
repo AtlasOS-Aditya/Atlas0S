@@ -12,7 +12,16 @@ import {
 export class ProjectFilesRepository {
   async createMany(files: InsertProjectFile[]): Promise<ProjectFile[]> {
     if (files.length === 0) return [];
-    return db.insert(projectFilesTable).values(files).returning();
+    // Chunk into batches of 500 — Drizzle builds the VALUES clause recursively
+    // and blows the JS call stack when given thousands of rows at once.
+    const BATCH = 500;
+    const results: ProjectFile[] = [];
+    for (let i = 0; i < files.length; i += BATCH) {
+      const batch = files.slice(i, i + BATCH);
+      const rows = await db.insert(projectFilesTable).values(batch).returning();
+      results.push(...rows);
+    }
+    return results;
   }
 
   async findByProject(projectId: string): Promise<ProjectFile[]> {
