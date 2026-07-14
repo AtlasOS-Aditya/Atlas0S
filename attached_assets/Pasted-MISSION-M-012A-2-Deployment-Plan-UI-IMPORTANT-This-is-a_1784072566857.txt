@@ -1,0 +1,203 @@
+MISSION: M-012A.2 — Deployment Plan UI
+
+IMPORTANT
+
+This is an EXISTING production application.
+
+Your objective is ONLY to add the Deployment Plan UI.
+
+DO NOT:
+
+- redesign architecture
+- modify existing workflow
+- change authentication
+- rename files
+- remove functionality
+- duplicate existing components
+- create parallel services
+- introduce new frameworks
+- refactor unrelated code
+
+Reuse the existing architecture.
+
+====================================================
+
+FIRST TASK (MANDATORY)
+
+Before writing ANY code:
+
+Search the entire codebase for any existing:
+
+- Deployment Plan pages
+- Deployment Readiness pages
+- Deployment components
+- Project detail pages
+- AI analysis pages
+- Cards
+- Tabs
+- Layout components
+- Hooks
+- API services
+- Routes
+
+Reuse existing UI wherever possible.
+
+Do NOT duplicate logic.
+
+Only extend the current implementation.
+
+Minimize the number of modified files.
+
+====================================================
+
+OBJECTIVE
+
+Consume the existing backend endpoint created in M-012A.1.
+
+Display the generated Deployment Plan inside the existing Project workflow.
+
+Do NOT perform deployment.
+
+Read-only UI only.
+
+====================================================
+
+Display these sections:
+
+Project
+
+- Name
+- Type
+- Package Manager
+
+Frontend
+
+- Framework
+- Build Command
+- Output Directory
+- Recommended Provider
+
+Backend
+
+- Runtime
+- Framework
+- Start Command
+- Port
+- Recommended Provider
+
+Database
+
+- Provider
+- ORM
+- Migration Tool
+
+Environment
+
+Display:
+
+Detected Variables
+
+Missing Variables
+
+Deployment Sequence
+
+Display the ordered deployment steps.
+
+Confidence
+
+Display:
+
+- Percentage
+- Simple progress indicator
+- Short explanation if available
+
+Summary
+
+Display:
+
+Project Type
+
+Deployment Targets
+
+Estimated Deployment Flow
+
+====================================================
+
+Rules
+
+If a value is UNKNOWN
+
+Display:
+
+Unknown
+
+Do NOT hide missing values.
+
+Do NOT guess.
+
+====================================================
+
+UI Requirements
+
+Reuse:
+
+- existing cards
+- typography
+- badges
+- tables
+- progress components
+- loading states
+- error components
+
+Maintain the current design language.
+
+====================================================
+
+Do NOT:
+
+- Deploy
+- Ask questions
+- Edit providers
+- Save anything
+- Change backend logic
+
+Only visualize the Deployment Plan.
+
+====================================================
+
+Success Criteria
+
+A user can open a project and clearly understand:
+
+- What Atlas detected
+- How Atlas recommends deploying the project
+- Which providers are recommended
+- Which environment variables are required
+- The deployment order
+- Overall deployment confidence
+
+====================================================
+
+When implementation is complete, DO NOT output code first.
+
+Instead provide:
+
+1. Executive Summary
+
+2. Files Created
+
+3. Files Modified
+
+4. Files Deleted
+
+5. API Changes
+
+6. UI Changes
+
+7. Backward Compatibility Risks
+
+8. Known Limitations
+
+9. Manual Testing Instructions
+
+10. Suggested Next Mission
