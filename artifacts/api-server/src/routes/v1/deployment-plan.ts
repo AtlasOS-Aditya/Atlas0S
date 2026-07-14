@@ -73,6 +73,22 @@ deploymentPlanRouter.get("/deployment-plan/:planId", async (req: Request, res: R
   }
 });
 
+// ─── POST /projects/:id/deployment-plan/structured ───────────────────────────
+// M-012A.1 — Generate a focused StructuredDeploymentPlan from existing analysis
+
+deploymentPlanRouter.post("/deployment-plan/structured", async (req: Request, res: Response) => {
+  const { id: projectId } = req.params as { id: string };
+  try {
+    const plan = await deploymentPlanService.generateStructured(projectId);
+    res.json({ success: true, data: plan });
+    return;
+  } catch (err) {
+    logger.error({ err, projectId }, "Failed to generate structured deployment plan");
+    res.status(500).json({ success: false, error: "Failed to generate structured deployment plan" });
+    return;
+  }
+});
+
 // ─── GET /projects/:id/deployment-plan/:planId/export ────────────────────────
 // Exports a deployment plan as JSON or Markdown
 // Query param: ?format=json|markdown  (default: markdown)

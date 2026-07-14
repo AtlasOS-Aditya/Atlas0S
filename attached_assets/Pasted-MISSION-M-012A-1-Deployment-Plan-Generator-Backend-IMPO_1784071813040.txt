@@ -1,0 +1,208 @@
+MISSION: M-012A.1 — Deployment Plan Generator (Backend)
+
+IMPORTANT
+
+This is an EXISTING production application.
+
+Your task is ONLY to implement the Deployment Plan generation backend.
+
+DO NOT:
+
+- redesign architecture
+- modify existing workflow
+- change existing APIs
+- refactor working code
+- change UI
+- rename files
+- remove functionality
+- introduce new frameworks
+- duplicate existing logic
+
+Reuse the existing architecture.
+
+====================================================
+
+OBJECTIVE
+
+After Project Intelligence and Deployment Readiness complete successfully, generate a structured Deployment Plan using the data already collected by the analysis engine.
+
+This mission is BACKEND ONLY.
+
+No UI changes.
+
+====================================================
+
+Reuse existing modules wherever possible:
+
+- Project Intelligence
+- Knowledge Graph
+- Decision Engine
+- Deployment Readiness
+- Provider Intelligence
+
+Do NOT re-analyze the repository.
+
+Consume existing analysis results.
+
+====================================================
+
+Create a DeploymentPlan domain model containing only:
+
+Project
+Frontend
+Backend
+Database
+Environment
+DeploymentSequence
+ProviderRecommendations
+Confidence
+Summary
+
+====================================================
+
+Populate the Deployment Plan from existing analysis.
+
+Detect:
+
+Frontend
+
+- framework
+- package manager
+- build command
+- output directory
+
+Backend
+
+- runtime
+- framework
+- start command
+- port
+
+Database
+
+- provider
+- ORM
+- migration tool
+
+Environment
+
+- detected variables
+- missing variables
+
+Provider Recommendations
+
+Reuse Provider Intelligence.
+
+Recommend:
+
+Frontend
+
+- Vercel
+- Netlify
+- Cloudflare Pages
+
+Backend
+
+- Render
+- Railway
+- Fly.io
+
+Database
+
+Reuse detected provider if already configured.
+
+====================================================
+
+Deployment Sequence
+
+Generate a simple ordered list.
+
+Example:
+
+1.
+Validate Environment
+
+2.
+Build Frontend
+
+3.
+Deploy Frontend
+
+4.
+Deploy Backend
+
+5.
+Run Database Migration
+
+6.
+Health Check
+
+====================================================
+
+Generate a Deployment Summary.
+
+Example:
+
+Project Type
+
+Monorepo
+
+Frontend
+
+Vue
+
+Backend
+
+Express
+
+Database
+
+Neon
+
+Package Manager
+
+pnpm
+
+Deployment Targets
+
+Frontend → Vercel
+
+Backend → Render
+
+Database → Existing Neon
+
+====================================================
+
+Rules
+
+Never invent values.
+
+If something cannot be detected:
+
+return
+
+status = UNKNOWN
+
+instead of guessing.
+
+====================================================
+
+Output
+
+Expose the Deployment Plan through the existing service layer.
+
+Do NOT create deployment execution.
+
+Do NOT call providers.
+
+Do NOT deploy.
+
+Do NOT modify UI.
+
+Only generate structured deployment data.
+
+====================================================
+
+Success Criteria
+
+The backend can generate a DeploymentPlan for any analyzed project using existing analysis results without re-running repository analysis.
