@@ -3,6 +3,8 @@ import { logger } from "./lib/logger";
 import { pluginLoader } from "./plugins/loader/plugin-loader";
 import { localStoragePlugin } from "./plugins/implementations/local-storage-plugin";
 import { eventBus } from "./core/events/event-bus";
+import { healthRegistry } from "./core/health/health-registry";
+import { ProcessLivenessCheck, MemoryHealthCheck } from "./core/health/health-check";
 
 const rawPort = process.env["PORT"];
 
@@ -15,6 +17,11 @@ const port = Number(rawPort);
 if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
+
+// ─── Register health checks ───────────────────────────────────────────────────
+
+healthRegistry.register(new ProcessLivenessCheck());
+healthRegistry.register(new MemoryHealthCheck(512));
 
 // ─── Register plugins ─────────────────────────────────────────────────────────
 // All plugins are registered here. Sprint 2+ adds more concrete providers.

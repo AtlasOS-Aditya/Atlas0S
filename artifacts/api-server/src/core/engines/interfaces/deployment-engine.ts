@@ -1,9 +1,10 @@
 /**
  * Atlas OS — Deployment Engine Interface
  *
- * Coordinates the full deployment lifecycle: build, push, health-check.
- * Sprint 2+: Implement with IDeploymentProviderPlugin backends.
+ * Coordinates the full deployment lifecycle: build, push, health-check, rollback.
+ * Sprint 3+: Implement with IDeploymentProviderPlugin and IHostingProviderPlugin backends.
  */
+
 export interface DeploymentTarget {
   providerId: string;
   region?: string;
@@ -20,16 +21,33 @@ export interface DeploymentStatus {
   completedAt?: Date;
 }
 
+export interface DeploymentEngineConfig {
+  enabled: boolean;
+  defaultProvider?: string;
+}
+
 export interface IDeploymentEngine {
-  /** Sprint 2+: Deploy a project to a target provider */
+  /** Initialize the deployment engine */
+  initialize(): Promise<void>;
+
+  /** Shut down the engine gracefully */
+  shutdown(): Promise<void>;
+
+  /** Return the engine's current health */
+  health(): Promise<{ status: "healthy" | "degraded" | "unhealthy"; message?: string }>;
+
+  /** Return the active configuration */
+  configuration(): DeploymentEngineConfig;
+
+  /** Sprint 3+: Deploy a project to a target provider */
   deploy(projectId: string, target: DeploymentTarget): Promise<DeploymentStatus>;
 
-  /** Sprint 2+: Get the current status of a deployment */
+  /** Sprint 3+: Get the current status of a deployment */
   getStatus(deploymentId: string): Promise<DeploymentStatus>;
 
-  /** Sprint 2+: Roll back a deployment to the previous version */
+  /** Sprint 3+: Roll back a deployment to the previous version */
   rollback(deploymentId: string): Promise<void>;
 
-  /** Sprint 2+: Tear down a live deployment */
+  /** Sprint 3+: Tear down a live deployment */
   teardown(deploymentId: string): Promise<void>;
 }

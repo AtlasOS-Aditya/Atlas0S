@@ -80,6 +80,11 @@ export class LocalStoragePlugin implements IStorageProviderPlugin, IPlugin {
     return this.version;
   }
 
+  dependencies(): import("../interfaces/plugin").PluginDependencyRef[] {
+    // LocalStoragePlugin has no dependencies on other plugins
+    return [];
+  }
+
   dispose(): void {
     this.context?.logger.debug("LocalStoragePlugin disposed");
   }

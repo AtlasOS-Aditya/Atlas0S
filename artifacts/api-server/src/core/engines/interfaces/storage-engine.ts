@@ -1,33 +1,52 @@
 /**
  * Atlas OS — Storage Engine Interface
  *
- * Unified file storage operations regardless of backend (local, S3, GCS…).
+ * Unified file storage regardless of backend provider.
  * Sprint 2+: Implement with IStorageProviderPlugin backends.
  */
-export interface StorageFile {
+
+export interface StorageObject {
   key: string;
   sizeBytes: number;
   contentType?: string;
-  lastModified: Date;
   url?: string;
+  lastModified?: Date;
+}
+
+export interface StorageEngineConfig {
+  enabled: boolean;
+  defaultProvider?: string;
+  maxFileSizeBytes?: number;
 }
 
 export interface IStorageEngine {
-  /** Sprint 2+: Upload data to the configured storage provider */
-  upload(key: string, data: Buffer, contentType?: string): Promise<StorageFile>;
+  /** Initialize the storage engine */
+  initialize(): Promise<void>;
 
-  /** Sprint 2+: Download a stored object */
+  /** Shut down the engine gracefully */
+  shutdown(): Promise<void>;
+
+  /** Return the engine's current health */
+  health(): Promise<{ status: "healthy" | "degraded" | "unhealthy"; message?: string }>;
+
+  /** Return the active configuration */
+  configuration(): StorageEngineConfig;
+
+  /** Sprint 2+: Upload a file */
+  upload(key: string, data: Buffer, contentType?: string): Promise<StorageObject>;
+
+  /** Sprint 2+: Download a file */
   download(key: string): Promise<Buffer>;
 
-  /** Sprint 2+: Delete a stored object */
+  /** Sprint 2+: Delete a file */
   delete(key: string): Promise<void>;
 
-  /** Sprint 2+: List objects by prefix */
-  list(prefix?: string): Promise<StorageFile[]>;
+  /** Sprint 2+: List objects under a prefix */
+  list(prefix?: string): Promise<StorageObject[]>;
 
-  /** Sprint 2+: Get a pre-signed or public URL for an object */
-  getUrl(key: string): Promise<string>;
+  /** Sprint 2+: Resolve a public or signed URL for a key */
+  getUrl(key: string, expiresInSeconds?: number): Promise<string>;
 
-  /** Sprint 2+: Calculate total storage used by a project */
-  getUsage(projectId: string): Promise<{ sizeBytes: number; objectCount: number }>;
+  /** Sprint 2+: Return storage usage for a project */
+  getUsage(projectId: string): Promise<{ bytes: number; count: number }>;
 }

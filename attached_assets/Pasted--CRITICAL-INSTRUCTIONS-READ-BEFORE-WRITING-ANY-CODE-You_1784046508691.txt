@@ -1,0 +1,497 @@
+🚨 CRITICAL INSTRUCTIONS — READ BEFORE WRITING ANY CODE
+
+You are continuing an EXISTING production-grade SaaS application called Atlas OS.
+
+Mission 1 has already been completed.
+
+DO NOT rewrite existing functionality.
+
+DO NOT redesign the UI.
+
+DO NOT change folder names unnecessarily.
+
+DO NOT remove existing features.
+
+DO NOT introduce breaking changes.
+
+Your objective is ONLY to build the Core Infrastructure that all future AI, deployment, GitHub and cloud features will use.
+
+Everything must be production-ready, modular and enterprise-grade.
+
+====================================================
+
+MISSION
+
+Build the Atlas Core Infrastructure Engine.
+
+This mission should create the backbone of the platform.
+
+No AI.
+
+No deployment.
+
+No GitHub integration.
+
+No hosting providers.
+
+No framework detection.
+
+No project analysis.
+
+Only infrastructure.
+
+====================================================
+
+PLUGIN REGISTRY
+
+Implement a real plugin architecture.
+
+Create
+
+Plugin Interface
+
+Plugin Registry
+
+Plugin Loader
+
+Plugin Metadata
+
+Plugin Lifecycle
+
+Plugin Discovery
+
+Plugin Context
+
+Plugin Manager
+
+Support
+
+register()
+
+unregister()
+
+initialize()
+
+dispose()
+
+health()
+
+version()
+
+dependencies()
+
+The core platform must never directly depend on any provider.
+
+====================================================
+
+DEPENDENCY INJECTION
+
+Implement a Service Container.
+
+Support
+
+Singleton
+
+Scoped
+
+Transient
+
+Service Registration
+
+Service Resolution
+
+Factory Pattern
+
+Lazy Loading
+
+Every service should resolve through the container.
+
+Avoid direct instantiation.
+
+====================================================
+
+EVENT BUS
+
+Implement an enterprise Event Bus.
+
+Support
+
+Publish
+
+Subscribe
+
+Unsubscribe
+
+Priority
+
+Async Events
+
+Event Metadata
+
+Typed Events
+
+Future events should include examples only
+
+ProjectCreated
+
+ProjectDeleted
+
+ZipUploaded
+
+ZipExtracted
+
+PluginLoaded
+
+PluginFailed
+
+AnalysisRequested
+
+DeploymentRequested
+
+Do NOT implement business logic.
+
+====================================================
+
+ENGINE SYSTEM
+
+Create empty engines only.
+
+Each engine must expose interfaces and lifecycle methods.
+
+Create
+
+Project Engine
+
+Analysis Engine
+
+Framework Engine
+
+Deployment Engine
+
+Cloud Engine
+
+Authentication Engine
+
+Storage Engine
+
+Database Engine
+
+Git Engine
+
+Monitoring Engine
+
+Notification Engine
+
+AI Engine
+
+Each engine should support
+
+initialize()
+
+shutdown()
+
+health()
+
+configuration()
+
+No implementation.
+
+====================================================
+
+PROVIDER SDK
+
+Create provider interfaces only.
+
+Hosting Provider
+
+Database Provider
+
+Storage Provider
+
+Git Provider
+
+AI Provider
+
+Authentication Provider
+
+Framework Provider
+
+Notification Provider
+
+Cloud Provider
+
+Each provider must expose
+
+metadata()
+
+connect()
+
+disconnect()
+
+health()
+
+configuration()
+
+No provider implementations.
+
+====================================================
+
+JOB SYSTEM
+
+Create background processing infrastructure.
+
+Job Queue
+
+Worker
+
+Scheduler
+
+Retry Policy
+
+Dead Letter Queue
+
+Job Status
+
+Future jobs
+
+Zip Extraction
+
+Project Analysis
+
+Deployment
+
+Monitoring
+
+Notifications
+
+No business logic.
+
+====================================================
+
+CONFIGURATION SYSTEM
+
+Create centralized configuration.
+
+Configuration Registry
+
+Configuration Loader
+
+Environment Manager
+
+Secrets Interface
+
+Validation
+
+Default Values
+
+Configuration Profiles
+
+Development
+
+Testing
+
+Production
+
+====================================================
+
+LOGGER
+
+Implement enterprise logging.
+
+Support
+
+Debug
+
+Info
+
+Warning
+
+Error
+
+Fatal
+
+Request Logging
+
+Correlation IDs
+
+Structured Logging
+
+====================================================
+
+ERROR SYSTEM
+
+Create centralized error handling.
+
+Application Errors
+
+Validation Errors
+
+Infrastructure Errors
+
+Plugin Errors
+
+Provider Errors
+
+Unknown Errors
+
+Global Exception Handler
+
+====================================================
+
+HEALTH SYSTEM
+
+Implement
+
+Health Registry
+
+Health Checks
+
+Readiness Checks
+
+Liveness Checks
+
+Dependency Checks
+
+====================================================
+
+API FOUNDATION
+
+Standardize
+
+/api/v1
+
+Versioning
+
+Request IDs
+
+Response Wrapper
+
+Error Wrapper
+
+Pagination
+
+Filtering
+
+Sorting
+
+====================================================
+
+DOCUMENTATION
+
+Automatically generate
+
+Architecture.md
+
+PluginArchitecture.md
+
+EventSystem.md
+
+EngineArchitecture.md
+
+ProviderSDK.md
+
+Configuration.md
+
+DependencyInjection.md
+
+====================================================
+
+QUALITY
+
+Use
+
+SOLID Principles
+
+Dependency Injection
+
+Repository Pattern
+
+Factory Pattern
+
+Strategy Pattern
+
+Observer Pattern
+
+Plugin Pattern
+
+No duplicate code.
+
+Strict TypeScript.
+
+Enterprise folder structure.
+
+====================================================
+
+IMPORTANT
+
+DO NOT IMPLEMENT
+
+AI
+
+Framework Detection
+
+Project Intelligence
+
+GitHub
+
+GitLab
+
+Bitbucket
+
+Deployment
+
+Hosting
+
+Vercel
+
+Render
+
+Railway
+
+Cloudflare
+
+Neon
+
+Supabase
+
+Monitoring Dashboard
+
+Analytics
+
+Anything user-facing.
+
+Build only the infrastructure required for future missions.
+
+====================================================
+
+FINAL VALIDATION
+
+Before finishing
+
+Verify
+
+✓ Project builds successfully
+
+✓ No TypeScript errors
+
+✓ No lint errors
+
+✓ Existing functionality still works
+
+✓ Existing UI is unchanged
+
+✓ Plugin Registry is operational
+
+✓ Event Bus is operational
+
+✓ Dependency Injection Container is operational
+
+✓ Engine Registry is operational
+
+✓ Job Queue infrastructure exists
+
+✓ Configuration system exists
+
+✓ Documentation has been generated
+
+This mission should prepare Atlas OS for Mission 3 without requiring future architectural refactoring.

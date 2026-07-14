@@ -19,6 +19,8 @@ import type { IAuthenticationEngine } from "./interfaces/authentication-engine";
 import type { IStorageEngine } from "./interfaces/storage-engine";
 import type { IFrameworkEngine } from "./interfaces/framework-engine";
 import type { IEnvironmentEngine } from "./interfaces/environment-engine";
+import type { INotificationEngine } from "./interfaces/notification-engine";
+import type { IDatabaseEngine } from "./interfaces/database-engine";
 
 export type EngineType =
   | "project"
@@ -30,7 +32,9 @@ export type EngineType =
   | "authentication"
   | "storage"
   | "framework"
-  | "environment";
+  | "environment"
+  | "notification"
+  | "database";
 
 export type EngineInstance =
   | IProjectEngine
@@ -42,7 +46,9 @@ export type EngineInstance =
   | IAuthenticationEngine
   | IStorageEngine
   | IFrameworkEngine
-  | IEnvironmentEngine;
+  | IEnvironmentEngine
+  | INotificationEngine
+  | IDatabaseEngine;
 
 class EngineRegistry {
   private readonly engines = new Map<EngineType, EngineInstance>();
@@ -75,6 +81,13 @@ class EngineRegistry {
    */
   registeredTypes(): EngineType[] {
     return Array.from(this.engines.keys());
+  }
+
+  /**
+   * Unregister an engine (useful in tests).
+   */
+  unregister(type: EngineType): void {
+    this.engines.delete(type);
   }
 }
 
