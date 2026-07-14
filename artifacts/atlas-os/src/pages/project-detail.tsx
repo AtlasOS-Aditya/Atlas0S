@@ -11,6 +11,7 @@ import { Box, HardDrive, UploadCloud, Folder, File, FileText, ChevronRight, Acti
 import { toast } from "sonner"
 import { IntelligencePanel } from "@/components/intelligence/IntelligencePanel"
 import { KnowledgeGraphPanel } from "@/components/knowledge-graph/KnowledgeGraphPanel"
+import { DecisionDashboard } from "@/components/ai-engine/DecisionDashboard"
 interface FileNode { name: string; path: string; type: "file" | "directory"; extension?: string | null; sizeBytes?: number | null; children?: FileNode[] | null }
 
 export default function ProjectDetail() {
@@ -135,6 +136,9 @@ export default function ProjectDetail() {
           <TabsTrigger value="graph" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 px-4 text-xs font-mono uppercase tracking-wider">
             Knowledge Graph
           </TabsTrigger>
+          <TabsTrigger value="decisions" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 px-4 text-xs font-mono uppercase tracking-wider">
+            Decisions
+          </TabsTrigger>
           <TabsTrigger value="files" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 px-4 text-xs font-mono uppercase tracking-wider">
             File Tree
           </TabsTrigger>
@@ -148,6 +152,9 @@ export default function ProjectDetail() {
           </TabsContent>
           <TabsContent value="graph" className="mt-0 outline-none">
             <KnowledgeGraphPanel projectId={id} />
+          </TabsContent>
+          <TabsContent value="decisions" className="mt-0 outline-none">
+            <DecisionDashboard projectId={id} />
           </TabsContent>
           <TabsContent value="files" className="mt-0 outline-none">
             <Card className="border-muted bg-card/50">

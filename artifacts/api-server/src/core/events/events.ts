@@ -188,6 +188,37 @@ export interface GraphBuildFailedEvent extends AtlasEvent {
   readonly error: string;
 }
 
+// ─── AI Engine Events ──────────────────────────────────────────────────────────
+
+export interface AIContextBuildStartedEvent extends AtlasEvent {
+  readonly type: "AIContextBuildStarted";
+  readonly projectId: string;
+  readonly contextId: string;
+}
+
+export interface AIContextBuildCompletedEvent extends AtlasEvent {
+  readonly type: "AIContextBuildCompleted";
+  readonly projectId: string;
+  readonly contextId: string;
+  readonly completenessScore: number;
+  readonly decisionCount: number;
+}
+
+export interface AIContextBuildFailedEvent extends AtlasEvent {
+  readonly type: "AIContextBuildFailed";
+  readonly projectId: string;
+  readonly contextId: string;
+  readonly error: string;
+}
+
+export interface AIAnalysisCompletedEvent extends AtlasEvent {
+  readonly type: "AIAnalysisCompleted";
+  readonly projectId: string;
+  readonly contextId: string;
+  readonly decisionCount: number;
+  readonly overallConfidence: number;
+}
+
 // ─── System Events ────────────────────────────────────────────────────────────
 
 export interface SystemStartedEvent extends AtlasEvent {
@@ -225,6 +256,10 @@ export type AtlasEventMap = {
   DeploymentRequested: DeploymentRequestedEvent;
   SystemStarted: SystemStartedEvent;
   SystemShuttingDown: SystemShuttingDownEvent;
+  AIContextBuildStarted: AIContextBuildStartedEvent;
+  AIContextBuildCompleted: AIContextBuildCompletedEvent;
+  AIContextBuildFailed: AIContextBuildFailedEvent;
+  AIAnalysisCompleted: AIAnalysisCompletedEvent;
 };
 
 export type AtlasEventType = keyof AtlasEventMap;

@@ -1,0 +1,405 @@
+🚨 CRITICAL INSTRUCTIONS — READ BEFORE WRITING ANY CODE
+
+You are continuing the EXISTING enterprise SaaS platform Atlas OS.
+
+Mission 1–4 are complete.
+
+DO NOT rewrite existing code.
+
+DO NOT modify existing APIs.
+
+DO NOT redesign the UI.
+
+DO NOT remove any architecture.
+
+DO NOT implement deployment.
+
+DO NOT implement GitHub.
+
+DO NOT integrate OpenAI or any external AI provider yet.
+
+ONLY extend the current architecture.
+
+====================================================
+
+MISSION
+
+M-005
+
+AI CONTEXT ENGINE & DECISION ENGINE
+
+====================================================
+
+OBJECTIVE
+
+Atlas OS already understands software projects.
+
+Atlas already stores them in a Knowledge Graph.
+
+Now Atlas must transform that knowledge into structured reasoning.
+
+This mission creates the AI Brain.
+
+No external LLM calls.
+
+Only build the reasoning infrastructure.
+
+====================================================
+
+AI CONTEXT ENGINE
+
+Create a Context Engine.
+
+The Context Engine should collect information from
+
+• Project Intelligence
+
+• Knowledge Graph
+
+• Project Metadata
+
+• Dependency Graph
+
+• Environment Variables
+
+• Frameworks
+
+• Databases
+
+• Build Commands
+
+• Services
+
+• Routes
+
+• APIs
+
+• Configuration Files
+
+Create a normalized AI Context object.
+
+This object must be independent of any AI provider.
+
+====================================================
+
+CONTEXT BUILDER
+
+Implement
+
+ContextBuilder
+
+ContextSerializer
+
+ContextCache
+
+ContextValidator
+
+ContextRepository
+
+ContextVersioning
+
+ContextHistory
+
+Support rebuilding when the project changes.
+
+====================================================
+
+AI DECISION ENGINE
+
+Create a Decision Engine.
+
+Do NOT call OpenAI.
+
+Do NOT call Gemini.
+
+The engine should reason using rules and confidence scoring.
+
+Create decision interfaces.
+
+====================================================
+
+DECISION TYPES
+
+Support
+
+Deployment Decision
+
+Hosting Decision
+
+Database Decision
+
+Security Decision
+
+Architecture Decision
+
+Cost Decision
+
+Performance Decision
+
+Scalability Decision
+
+Monitoring Decision
+
+Migration Decision
+
+====================================================
+
+RECOMMENDATION ENGINE
+
+Generate recommendations.
+
+Each recommendation must contain
+
+Title
+
+Description
+
+Reason
+
+Confidence Score
+
+Priority
+
+Impact
+
+Estimated Effort
+
+====================================================
+
+EXPLANATION ENGINE
+
+Every decision must explain
+
+WHY
+
+HOW
+
+TRADEOFFS
+
+RISKS
+
+ALTERNATIVES
+
+Never return a recommendation without an explanation.
+
+====================================================
+
+RULE ENGINE
+
+Create a Rule Engine.
+
+Support
+
+Rules
+
+Conditions
+
+Weights
+
+Confidence
+
+Overrides
+
+Priority
+
+Future AI providers should enrich—not replace—these rules.
+
+====================================================
+
+DECISION PIPELINE
+
+Project
+
+↓
+
+Knowledge Graph
+
+↓
+
+Context Builder
+
+↓
+
+Rule Engine
+
+↓
+
+Decision Engine
+
+↓
+
+Recommendation Engine
+
+↓
+
+Explanation Engine
+
+====================================================
+
+UI
+
+Create a professional Decision Dashboard.
+
+Display
+
+Project Context
+
+Recommendations
+
+Confidence Scores
+
+Architecture Summary
+
+Security Summary
+
+Deployment Readiness
+
+Missing Configuration
+
+Estimated Cost
+
+Potential Risks
+
+====================================================
+
+REST APIs
+
+Create
+
+/context
+
+/decisions
+
+/recommendations
+
+/explanations
+
+/history
+
+====================================================
+
+DATABASE
+
+Persist
+
+Context
+
+Decisions
+
+Recommendations
+
+Explanation History
+
+Decision History
+
+====================================================
+
+PLUGINS
+
+Create interfaces only.
+
+AI Provider Plugin
+
+Decision Provider
+
+Context Provider
+
+Reasoning Provider
+
+No implementations.
+
+====================================================
+
+DOCUMENTATION
+
+Generate
+
+ContextEngine.md
+
+DecisionEngine.md
+
+RecommendationEngine.md
+
+RuleEngine.md
+
+AIArchitecture.md
+
+====================================================
+
+QUALITY
+
+Strict TypeScript
+
+SOLID
+
+Strategy Pattern
+
+Specification Pattern
+
+Factory Pattern
+
+Dependency Injection
+
+No duplicate code
+
+====================================================
+
+IMPORTANT
+
+DO NOT IMPLEMENT
+
+OpenAI
+
+Gemini
+
+Claude
+
+Groq
+
+OpenRouter
+
+Ollama
+
+Deployment
+
+GitHub
+
+Hosting Providers
+
+Cloud Providers
+
+Monitoring
+
+Chat
+
+Anything that depends on external AI.
+
+Only build the AI reasoning infrastructure.
+
+====================================================
+
+FINAL VALIDATION
+
+Verify
+
+✓ Existing functionality works
+
+✓ Project Intelligence works
+
+✓ Knowledge Graph works
+
+✓ Context Engine works
+
+✓ Decision Engine works
+
+✓ Recommendation Engine works
+
+✓ Explanation Engine works
+
+✓ No TypeScript errors
+
+✓ No lint errors
+
+✓ Production-ready architecture
+
+Mission 5 must prepare Atlas OS for external AI providers in Mission 6 without requiring architectural refactoring.
