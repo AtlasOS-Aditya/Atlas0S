@@ -140,6 +140,84 @@ export interface DeploymentPlanHistoryItem {
   metadata?: Record<string, unknown>;
 }
 
+// ─── M-012A.1 Structured Deployment Plan ─────────────────────────────────────
+
+export type DetectedOrUnknown = string | "UNKNOWN";
+
+export interface StructuredFrontend {
+  framework: DetectedOrUnknown;
+  packageManager: DetectedOrUnknown;
+  buildCommand: DetectedOrUnknown;
+  outputDirectory: DetectedOrUnknown;
+}
+
+export interface StructuredBackend {
+  runtime: DetectedOrUnknown;
+  framework: DetectedOrUnknown;
+  startCommand: DetectedOrUnknown;
+  port: DetectedOrUnknown;
+}
+
+export interface StructuredDatabase {
+  provider: DetectedOrUnknown;
+  orm: DetectedOrUnknown;
+  migrationTool: DetectedOrUnknown;
+}
+
+export interface StructuredEnvironment {
+  detected: string[];
+  missing: string[];
+}
+
+export interface StructuredSequenceStep {
+  order: number;
+  title: string;
+}
+
+export interface StructuredProviderOption {
+  recommended: string;
+  alternatives: string[];
+  reason: string;
+}
+
+export interface StructuredProviderRecommendations {
+  frontend: StructuredProviderOption;
+  backend: StructuredProviderOption;
+  database: StructuredProviderOption | null;
+}
+
+export interface StructuredSummary {
+  projectType: string;
+  frontend: string;
+  backend: string;
+  database: string;
+  packageManager: string;
+  deploymentTargets: {
+    frontend: string;
+    backend: string;
+    database: string | null;
+  };
+}
+
+export interface StructuredDeploymentPlan {
+  id: string;
+  projectId: string;
+  project: {
+    name: string;
+    type: string;
+    packageManager: DetectedOrUnknown;
+  };
+  frontend: StructuredFrontend;
+  backend: StructuredBackend;
+  database: StructuredDatabase;
+  environment: StructuredEnvironment;
+  deploymentSequence: StructuredSequenceStep[];
+  providerRecommendations: StructuredProviderRecommendations;
+  confidence: number;
+  summary: StructuredSummary;
+  generatedAt: string;
+}
+
 // ─── UI Helpers ───────────────────────────────────────────────────────────────
 
 export const ROLE_LABELS: Record<ProviderRole, string> = {

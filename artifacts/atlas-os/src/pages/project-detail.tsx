@@ -12,6 +12,7 @@ import { toast } from "sonner"
 import { IntelligencePanel } from "@/components/intelligence/IntelligencePanel"
 import { KnowledgeGraphPanel } from "@/components/knowledge-graph/KnowledgeGraphPanel"
 import { DecisionDashboard } from "@/components/ai-engine/DecisionDashboard"
+import { StructuredPlanView } from "@/components/deployment-plan/StructuredPlanView"
 interface FileNode { name: string; path: string; type: "file" | "directory"; extension?: string | null; sizeBytes?: number | null; children?: FileNode[] | null }
 
 export default function ProjectDetail() {
@@ -139,6 +140,9 @@ export default function ProjectDetail() {
           <TabsTrigger value="decisions" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 px-4 text-xs font-mono uppercase tracking-wider">
             Decisions
           </TabsTrigger>
+          <TabsTrigger value="deploy-plan" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 px-4 text-xs font-mono uppercase tracking-wider">
+            Deploy Plan
+          </TabsTrigger>
           <TabsTrigger value="files" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 px-4 text-xs font-mono uppercase tracking-wider">
             File Tree
           </TabsTrigger>
@@ -155,6 +159,9 @@ export default function ProjectDetail() {
           </TabsContent>
           <TabsContent value="decisions" className="mt-0 outline-none">
             <DecisionDashboard projectId={id} />
+          </TabsContent>
+          <TabsContent value="deploy-plan" className="mt-0 outline-none">
+            <StructuredPlanView projectId={id} />
           </TabsContent>
           <TabsContent value="files" className="mt-0 outline-none">
             <Card className="border-muted bg-card/50">

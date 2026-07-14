@@ -3,7 +3,13 @@ name: Atlas OS Mission 12A.1 — Deployment Plan Generator (Backend)
 description: New StructuredDeploymentPlan domain model, generator, service method, and route added to existing deployment-planner module.
 ---
 
-## What was built
+## M-012A.2 UI additions
+- **New types** appended to `src/types/deployment-plan.ts`: full `StructuredDeploymentPlan` mirror of the backend model
+- **New hook** `src/hooks/use-structured-plan.ts`: `useStructuredPlan(projectId)` — useQuery wrapping POST, 60s stale, auto-generates on tab open; `useRefreshStructuredPlan` for manual invalidation
+- **New component** `src/components/deployment-plan/StructuredPlanView.tsx`: read-only rendering of all 8 plan sections; UNKNOWN → italic "Unknown"
+- **Modified** `src/pages/project-detail.tsx`: added "DEPLOY PLAN" tab (trigger + content) between Decisions and File Tree
+
+## What was built (M-012A.1)
 - **New types** in `deployment-planner/types.ts`: `StructuredDeploymentPlan`, `StructuredFrontend`, `StructuredBackend`, `StructuredDatabase`, `StructuredEnvironment`, `StructuredSequenceStep`, `StructuredProviderRecommendations`, `StructuredProviderOption`, `StructuredSummary`, `DetectedOrUnknown`
 - **New generator** `deployment-planner/plan-generator.ts` — `PlanGenerator` class, exported as `planGenerator`
 - **New service method** `DeploymentPlanService.generateStructured(projectId)` — reads AIContext + readiness + provider recs, delegates to planGenerator
