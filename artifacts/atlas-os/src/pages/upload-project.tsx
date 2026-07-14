@@ -153,7 +153,7 @@ export default function UploadProject() {
               </div>
               <div>
                 <p className="text-lg font-medium">Click or drag ZIP file here</p>
-                <p className="text-sm text-muted-foreground">Maximum payload size: 50MB</p>
+                <p className="text-sm text-muted-foreground">Maximum payload size: 300MB</p>
               </div>
               <input
                 type="file"
