@@ -6,6 +6,7 @@ import settingsRouter from "./settings";
 import healthRouter from "../health";
 import intelligenceRouter from "./intelligence";
 import graphRouter from "./graph";
+import aiEngineRouter from "./ai-engine";
 
 const router = Router();
 
@@ -15,6 +16,8 @@ router.use("/projects", projectsRouter);
 router.use("/projects/:id/intelligence", intelligenceRouter);
 // Knowledge Graph routes are nested under projects
 router.use("/projects/:id/graph", graphRouter);
+// AI Engine routes are nested under projects
+router.use("/projects/:id/ai-engine", aiEngineRouter);
 router.use("/dashboard", dashboardRouter);
 router.use("/platform", platformRouter);
 router.use("/settings", settingsRouter);

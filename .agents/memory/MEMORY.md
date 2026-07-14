@@ -3,3 +3,4 @@
 - [Atlas OS Mission 2 infrastructure](atlas-os-mission2.md) — all new subsystems added in Mission 2 and their entry points
 - [Atlas OS Mission 3 intelligence](atlas-os-mission3.md) — intelligence engine architecture, DB migration steps, async pattern, no-codegen frontend hook
 - [Atlas OS Mission 4 knowledge graph](atlas-os-mission4.md) — graph engine architecture, req.body guard, React Flow setup, version history pattern
+- [Atlas OS Mission 5 AI engine](atlas-os-mission5.md) — context/rule/decision/recommendation/explanation engines; confidence weighting; plugin interfaces for M6 LLM integration

@@ -7,6 +7,7 @@ import { healthRegistry } from "./core/health/health-registry";
 import { ProcessLivenessCheck, MemoryHealthCheck } from "./core/health/health-check";
 import { intelligenceService } from "./intelligence/intelligence-service";
 import { knowledgeGraphService } from "./knowledge-graph/knowledge-graph-service";
+import { aiEngineService } from "./ai-engine/ai-engine-service";
 
 const rawPort = process.env["PORT"];
 
@@ -49,6 +50,17 @@ eventBus.subscribe("AnalysisCompleted", async (event) => {
     await knowledgeGraphService.triggerBuild(event.projectId, event.analysisId);
   } catch (err) {
     logger.error({ err, projectId: event.projectId }, "Failed to auto-trigger graph build");
+  }
+});
+
+// ─── Auto-trigger AI context build on graph build completion ──────────────────
+
+eventBus.subscribe("GraphBuildCompleted", async (event) => {
+  try {
+    logger.info({ projectId: event.projectId, graphId: event.graphId }, "Auto-triggering AI context build after graph completion");
+    await aiEngineService.triggerBuild(event.projectId);
+  } catch (err) {
+    logger.error({ err, projectId: event.projectId }, "Failed to auto-trigger AI context build");
   }
 });
 
