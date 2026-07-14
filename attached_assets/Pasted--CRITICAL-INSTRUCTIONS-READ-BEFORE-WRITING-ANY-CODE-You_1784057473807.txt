@@ -1,0 +1,261 @@
+🚨 CRITICAL INSTRUCTIONS — READ BEFORE WRITING ANY CODE
+
+You are continuing the EXISTING enterprise SaaS platform Atlas OS.
+
+Mission 1 through Mission 7 are COMPLETE.
+
+DO NOT rewrite existing code.
+
+DO NOT redesign the UI.
+
+DO NOT remove any existing functionality.
+
+DO NOT modify the existing architecture.
+
+DO NOT refactor working modules.
+
+ONLY extend the platform.
+
+====================================================
+
+MISSION
+
+M-008
+
+DEPLOYMENT READINESS & SMART QUESTIONS (MVP)
+
+====================================================
+
+OBJECTIVE
+
+Atlas OS already understands software projects.
+
+Atlas already builds a Knowledge Graph.
+
+Atlas already generates AI Context.
+
+Atlas already reasons about projects.
+
+Atlas already understands deployment providers.
+
+Now Atlas must determine ONLY the information required before generating a deployment plan.
+
+This mission should produce a real user-facing feature.
+
+====================================================
+
+DEPLOYMENT READINESS ANALYZER
+
+Create a Deployment Readiness module.
+
+It should calculate:
+
+Overall Readiness Score (0-100)
+
+Readiness Categories
+
+Critical Blockers
+
+Warnings
+
+Optional Improvements
+
+Generate a deployment checklist.
+
+====================================================
+
+MISSING INFORMATION DETECTOR
+
+Analyze the project and detect only information that is missing.
+
+Examples
+
+Missing Environment Variables
+
+Missing Secrets
+
+Missing OAuth Configuration
+
+Missing Repository Connection
+
+Missing Domain
+
+Missing Database Selection
+
+Missing Hosting Preference
+
+Missing AI Provider
+
+Never ask about information that already exists.
+
+====================================================
+
+SMART QUESTIONS
+
+Generate only the questions required to continue.
+
+Each question must include
+
+Question
+
+Reason
+
+Priority
+
+Category
+
+Required or Optional
+
+Suggested Default
+
+Example Answer
+
+Questions should be grouped into
+
+Hosting
+
+Database
+
+Environment
+
+Authentication
+
+Repository
+
+Domain
+
+AI Provider
+
+====================================================
+
+DEPLOYMENT SUMMARY
+
+Generate a Deployment Summary.
+
+Include
+
+Detected Frontend
+
+Detected Backend
+
+Detected Database
+
+Detected ORM
+
+Detected Package Manager
+
+Recommended Hosting
+
+Recommended Database
+
+Estimated Monthly Cost
+
+Estimated Deployment Time
+
+Deployment Confidence
+
+Deployment Readiness
+
+====================================================
+
+USER INTERFACE
+
+Create a Deployment Readiness page.
+
+Display
+
+Project Summary
+
+Readiness Score
+
+Deployment Checklist
+
+Missing Information
+
+Smart Questions
+
+Recommendations
+
+Deploy button (disabled)
+
+The Deploy button should remain disabled until readiness reaches 100%.
+
+====================================================
+
+REST API
+
+Create
+
+/readiness
+
+/readiness/checklist
+
+/questions
+
+/deployment-summary
+
+====================================================
+
+DATABASE
+
+Persist
+
+Readiness Reports
+
+Questions
+
+Question Answers
+
+Deployment Summaries
+
+====================================================
+
+IMPORTANT
+
+DO NOT IMPLEMENT
+
+Actual deployment
+
+GitHub OAuth
+
+Hosting provider APIs
+
+Cloud provisioning
+
+OpenAI integration
+
+Monitoring
+
+Billing
+
+Only prepare Atlas to generate a complete deployment plan.
+
+====================================================
+
+FINAL VALIDATION
+
+Verify
+
+✓ Existing functionality still works
+
+✓ Project Intelligence still works
+
+✓ Knowledge Graph still works
+
+✓ Decision Engine still works
+
+✓ Provider Intelligence still works
+
+✓ Deployment Readiness works
+
+✓ Smart Questions work
+
+✓ Deployment Summary works
+
+✓ No TypeScript errors
+
+✓ No build errors
+
+✓ No lint errors
+
+Mission 8 should end with Atlas telling the user exactly what is needed before deployment.
