@@ -10,6 +10,7 @@ import aiEngineRouter from "./ai-engine";
 import workflowsRouter from "./workflows";
 import providersRouter from "./providers";
 import deploymentRouter from "./deployment";
+import { deploymentPlanRouter } from "./deployment-plan";
 
 const router = Router();
 
@@ -27,6 +28,8 @@ router.use("/", workflowsRouter);
 router.use("/", providersRouter);
 // Deployment Readiness routes (nested under projects)
 router.use("/projects/:id", deploymentRouter);
+// Deployment Planner routes (nested under projects)
+router.use("/projects/:id", deploymentPlanRouter);
 router.use("/dashboard", dashboardRouter);
 router.use("/platform", platformRouter);
 router.use("/settings", settingsRouter);

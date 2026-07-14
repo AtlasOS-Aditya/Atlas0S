@@ -13,6 +13,7 @@ import Settings from '@/pages/settings';
 import WorkflowsPage from '@/pages/workflows';
 import ProvidersPage from '@/pages/providers';
 import DeploymentPage from '@/pages/deployment';
+import DeploymentPlanPage from '@/pages/deployment-plan';
 import NotFound from '@/pages/not-found';
 
 const queryClient = new QueryClient();
@@ -28,6 +29,7 @@ function Router() {
         <Route path="/workflows" component={WorkflowsPage} />
         <Route path="/providers" component={ProvidersPage} />
         <Route path="/deployment" component={DeploymentPage} />
+        <Route path="/deployment-plan" component={DeploymentPlanPage} />
         <Route path="/settings" component={Settings} />
         <Route component={NotFound} />
       </Switch>

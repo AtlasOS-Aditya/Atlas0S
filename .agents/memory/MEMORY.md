@@ -7,3 +7,4 @@
 - [Atlas OS Mission 6 workflow engine](atlas-os-mission6.md) — orchestration engine, 10 step types, 10 templates, waiting/pause/retry, ReactFlow named-import rule, flat event shape rule
 - [Atlas OS Mission 7 provider intelligence](atlas-os-mission7.md) — 34 built-in providers, 5 tables, compatibility/comparison/discovery engines, plugin registry, Provider Dashboard
 - [Atlas OS Mission 8 deployment readiness](atlas-os-mission8.md) — readiness analyzer, smart questions, deployment summary, answer→re-analyze loop, projects API returns `items` not `data`
+- [Atlas OS Mission 9 deployment planner](atlas-os-mission9.md) — plan generator, 5 engines, 2 DB tables, export (JSON/Markdown), lib/db must be built before api-server typecheck
