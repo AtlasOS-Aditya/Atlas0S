@@ -6,13 +6,22 @@ import { Progress } from "@/components/ui/progress"
 import { UploadCloud, FileArchive, X, CheckCircle, AlertCircle, ArrowLeft } from "lucide-react"
 import { toast } from "sonner"
 
+// Build the upload URL from Vite's BASE_URL so it works under the proxy path
+function uploadUrl(projectId: string): string {
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "")
+  return `${base}/api/v1/projects/${projectId}/upload`
+}
+
 export default function UploadProject() {
   const { id } = useParams()
   const [, setLocation] = useLocation()
   const [file, setFile] = useState<File | null>(null)
   const [isUploading, setIsUploading] = useState(false)
   const [progress, setProgress] = useState(0)
+  const [uploadDone, setUploadDone] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const xhrRef = useRef<XMLHttpRequest | null>(null)
 
   if (!id) return null
 
@@ -25,7 +34,7 @@ export default function UploadProject() {
     e.preventDefault()
     e.stopPropagation()
     const droppedFile = e.dataTransfer.files[0]
-    validateAndSetFile(droppedFile)
+    if (droppedFile) validateAndSetFile(droppedFile)
   }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -35,31 +44,80 @@ export default function UploadProject() {
   }
 
   const validateAndSetFile = (f: File) => {
-    if (!f.name.endsWith('.zip')) {
+    if (!f.name.endsWith(".zip")) {
       toast.error("Invalid file format. Only .zip files are allowed.")
       return
     }
     setFile(f)
+    setProgress(0)
+    setUploadDone(false)
+    setError(null)
   }
 
-  const simulateUpload = async () => {
-    if (!file) return
+  const handleUpload = () => {
+    if (!file || !id) return
+
+    const formData = new FormData()
+    formData.append("file", file)
+
+    const xhr = new XMLHttpRequest()
+    xhrRef.current = xhr
+
     setIsUploading(true)
     setProgress(0)
-    
-    // Simulate upload progress since we don't have a real multipart mutation hook provided
-    // but the prompt says: "ZIP upload: drag-and-drop with react's onDrop, show file name, size, progress simulation while mutation pending"
-    // We will do a fake progress then show success
-    for (let i = 0; i <= 100; i += 10) {
-      await new Promise(r => setTimeout(r, 200))
-      setProgress(i)
+    setError(null)
+
+    // Real upload progress
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) {
+        setProgress(Math.round((e.loaded / e.total) * 100))
+      }
     }
 
-    toast.success("Archive uploaded successfully")
+    xhr.onload = () => {
+      setIsUploading(false)
+      if (xhr.status >= 200 && xhr.status < 300) {
+        setProgress(100)
+        setUploadDone(true)
+        toast.success("Archive uploaded successfully")
+        setTimeout(() => setLocation(`/projects/${id}`), 1200)
+      } else {
+        let msg = "Upload failed"
+        try {
+          const body = JSON.parse(xhr.responseText) as { message?: string; error?: string }
+          msg = body.message ?? body.error ?? msg
+        } catch {
+          // ignore parse error
+        }
+        setError(msg)
+        toast.error(msg)
+      }
+    }
+
+    xhr.onerror = () => {
+      setIsUploading(false)
+      const msg = "Network error — could not reach the server"
+      setError(msg)
+      toast.error(msg)
+    }
+
+    xhr.ontimeout = () => {
+      setIsUploading(false)
+      const msg = "Upload timed out — try a smaller file or check your connection"
+      setError(msg)
+      toast.error(msg)
+    }
+
+    xhr.timeout = 120_000 // 2-minute timeout
+    xhr.open("POST", uploadUrl(id))
+    xhr.send(formData)
+  }
+
+  const handleCancel = () => {
+    xhrRef.current?.abort()
     setIsUploading(false)
-    setTimeout(() => {
-      setLocation(`/projects/${id}`)
-    }, 1000)
+    setProgress(0)
+    toast.info("Upload cancelled")
   }
 
   return (
@@ -79,7 +137,7 @@ export default function UploadProject() {
       <Card className="border-dashed border-2 border-border/50 bg-card/30 hover:bg-card/50 transition-colors">
         <CardContent className="p-12">
           {!file ? (
-            <div 
+            <div
               className="flex flex-col items-center justify-center text-center space-y-4 cursor-pointer"
               onDragOver={handleDragOver}
               onDrop={handleDrop}
@@ -92,45 +150,76 @@ export default function UploadProject() {
                 <p className="text-lg font-medium">Click or drag ZIP file here</p>
                 <p className="text-sm text-muted-foreground">Maximum payload size: 50MB</p>
               </div>
-              <input 
-                type="file" 
-                ref={fileInputRef} 
-                className="hidden" 
-                accept=".zip" 
-                onChange={handleFileChange} 
+              <input
+                type="file"
+                ref={fileInputRef}
+                className="hidden"
+                accept=".zip"
+                onChange={handleFileChange}
               />
             </div>
           ) : (
             <div className="space-y-6">
+              {/* File info row */}
               <div className="flex items-center p-4 border rounded-lg bg-background">
-                <FileArchive className="w-8 h-8 text-primary mr-4" />
+                <FileArchive className="w-8 h-8 text-primary mr-4 shrink-0" />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{file.name}</p>
-                  <p className="text-xs text-muted-foreground font-mono">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
+                  <p className="text-xs text-muted-foreground font-mono">
+                    {(file.size / 1024 / 1024).toFixed(2)} MB
+                  </p>
                 </div>
-                {!isUploading && (
-                  <Button variant="ghost" size="icon" onClick={() => setFile(null)} className="text-muted-foreground hover:text-destructive">
+                {!isUploading && !uploadDone && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => { setFile(null); setError(null) }}
+                    className="text-muted-foreground hover:text-destructive"
+                  >
                     <X className="w-4 h-4" />
                   </Button>
                 )}
               </div>
 
-              {isUploading ? (
+              {/* Error banner */}
+              {error && (
+                <div className="flex items-center gap-2 text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded p-3 font-mono">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  {error}
+                </div>
+              )}
+
+              {/* State: uploading */}
+              {isUploading && (
                 <div className="space-y-2">
                   <div className="flex justify-between text-xs font-mono">
                     <span className="text-primary">UPLOADING...</span>
                     <span>{progress}%</span>
                   </div>
                   <Progress value={progress} />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleCancel}
+                    className="w-full text-xs mt-1"
+                  >
+                    Cancel
+                  </Button>
                 </div>
-              ) : progress === 100 ? (
+              )}
+
+              {/* State: done */}
+              {!isUploading && uploadDone && (
                 <div className="flex items-center justify-center gap-2 text-emerald-500 font-mono text-sm py-2 bg-emerald-500/10 rounded">
                   <CheckCircle className="w-4 h-4" />
-                  UPLOAD COMPLETE
+                  UPLOAD COMPLETE — redirecting…
                 </div>
-              ) : (
-                <Button className="w-full font-mono tracking-widest" onClick={simulateUpload}>
-                  INITIATE TRANSFER
+              )}
+
+              {/* State: ready to upload (or retry after error) */}
+              {!isUploading && !uploadDone && (
+                <Button className="w-full font-mono tracking-widest" onClick={handleUpload}>
+                  {error ? "RETRY TRANSFER" : "INITIATE TRANSFER"}
                 </Button>
               )}
             </div>
