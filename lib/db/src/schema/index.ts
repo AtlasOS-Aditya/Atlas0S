@@ -6,3 +6,4 @@ export * from "./project-intelligence";
 export * from "./project-knowledge-graph";
 export * from "./project-ai-context";
 export * from "./workflow";
+export * from "./provider";

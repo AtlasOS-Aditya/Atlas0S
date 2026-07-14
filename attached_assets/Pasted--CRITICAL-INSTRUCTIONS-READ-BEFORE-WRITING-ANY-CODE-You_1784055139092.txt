@@ -1,0 +1,475 @@
+🚨 CRITICAL INSTRUCTIONS — READ BEFORE WRITING ANY CODE
+
+You are continuing the EXISTING enterprise SaaS platform Atlas OS.
+
+Mission 1 through Mission 6 are COMPLETE.
+
+DO NOT rewrite existing code.
+
+DO NOT redesign the UI.
+
+DO NOT remove any functionality.
+
+DO NOT modify existing APIs unless required.
+
+DO NOT implement deployment.
+
+DO NOT connect to external provider APIs yet.
+
+DO NOT implement GitHub integration.
+
+ONLY extend the architecture.
+
+====================================================
+
+MISSION
+
+M-007
+
+PROVIDER INTELLIGENCE ENGINE
+
+====================================================
+
+OBJECTIVE
+
+Atlas OS already understands software projects.
+
+Atlas already understands project architecture.
+
+Atlas already reasons about projects.
+
+Now Atlas must understand deployment providers.
+
+Create a Provider Intelligence Engine.
+
+This engine becomes the knowledge base for every hosting, database, AI, storage and authentication provider.
+
+Future Deployment Planner and AI Decision Engine must use this engine instead of hardcoded rules.
+
+====================================================
+
+PROVIDER REGISTRY
+
+Create
+
+Provider Registry
+
+Provider Manager
+
+Provider Metadata
+
+Provider Repository
+
+Provider Version Manager
+
+Provider Compatibility Engine
+
+Provider Health Interface
+
+Provider Capability Engine
+
+Provider Discovery
+
+====================================================
+
+PROVIDER TYPES
+
+Hosting Provider
+
+Database Provider
+
+Storage Provider
+
+Authentication Provider
+
+AI Provider
+
+Git Provider
+
+Container Provider
+
+CDN Provider
+
+Monitoring Provider
+
+Email Provider
+
+Queue Provider
+
+Cache Provider
+
+====================================================
+
+HOSTING PROVIDERS
+
+Create metadata models for
+
+Vercel
+
+Netlify
+
+Render
+
+Railway
+
+Fly.io
+
+Cloudflare Pages
+
+DigitalOcean App Platform
+
+AWS Amplify
+
+Azure Static Apps
+
+Google Cloud Run
+
+====================================================
+
+DATABASE PROVIDERS
+
+Neon
+
+Supabase
+
+MongoDB Atlas
+
+PlanetScale
+
+Turso
+
+Railway PostgreSQL
+
+====================================================
+
+STORAGE PROVIDERS
+
+Cloudinary
+
+AWS S3
+
+Cloudflare R2
+
+Supabase Storage
+
+Firebase Storage
+
+====================================================
+
+AUTH PROVIDERS
+
+Clerk
+
+Supabase Auth
+
+Firebase Auth
+
+JWT
+
+Better Auth
+
+====================================================
+
+AI PROVIDERS
+
+OpenAI
+
+Gemini
+
+Claude
+
+Groq
+
+OpenRouter
+
+Ollama
+
+DeepSeek
+
+Together AI
+
+====================================================
+
+PROVIDER KNOWLEDGE MODEL
+
+Every provider should contain
+
+Name
+
+Description
+
+Supported Frameworks
+
+Supported Languages
+
+Supported Databases
+
+Free Tier
+
+Pricing
+
+Regions
+
+Scaling
+
+Environment Variables
+
+Secrets
+
+Storage Limits
+
+Bandwidth
+
+Build Limits
+
+Memory Limits
+
+CPU Limits
+
+Execution Limits
+
+Timeouts
+
+Custom Domains
+
+SSL
+
+Monitoring
+
+Known Limitations
+
+Known Advantages
+
+====================================================
+
+COMPATIBILITY ENGINE
+
+Build a Compatibility Engine.
+
+It should compare
+
+Project
+
+Knowledge Graph
+
+Provider Capabilities
+
+Decision Results
+
+Generate
+
+Compatibility Score
+
+Deployment Confidence
+
+Risk Score
+
+Recommendation Score
+
+====================================================
+
+PROVIDER COMPARISON ENGINE
+
+Compare multiple providers.
+
+Examples
+
+Render vs Railway
+
+Vercel vs Netlify
+
+Neon vs Supabase
+
+Cloudinary vs S3
+
+Output
+
+Pros
+
+Cons
+
+Tradeoffs
+
+Estimated Cost
+
+Recommendation
+
+====================================================
+
+PROVIDER GRAPH
+
+Integrate Provider Intelligence into the existing Knowledge Graph.
+
+Projects should connect to compatible providers.
+
+====================================================
+
+DATABASE
+
+Persist
+
+Providers
+
+Capabilities
+
+Compatibility
+
+Recommendations
+
+Pricing
+
+Version History
+
+====================================================
+
+REST API
+
+Create
+
+/providers
+
+/providers/{id}
+
+/providers/compare
+
+/providers/recommend
+
+/providers/compatibility
+
+====================================================
+
+UI
+
+Build a Provider Intelligence Dashboard.
+
+Display
+
+Provider Cards
+
+Provider Details
+
+Comparison View
+
+Compatibility Scores
+
+Pricing
+
+Regions
+
+Recommendations
+
+Risk Analysis
+
+Search
+
+Filters
+
+Dark Mode
+
+====================================================
+
+PLUGIN SUPPORT
+
+Allow future provider plugins.
+
+Examples
+
+Vercel Plugin
+
+Render Plugin
+
+Railway Plugin
+
+Neon Plugin
+
+Supabase Plugin
+
+Cloudinary Plugin
+
+OpenAI Plugin
+
+====================================================
+
+DOCUMENTATION
+
+Generate
+
+ProviderEngine.md
+
+CompatibilityEngine.md
+
+ProviderSDK.md
+
+ProviderArchitecture.md
+
+====================================================
+
+QUALITY
+
+Strict TypeScript
+
+SOLID
+
+Repository Pattern
+
+Factory Pattern
+
+Strategy Pattern
+
+Plugin Pattern
+
+Dependency Injection
+
+No duplicate code
+
+====================================================
+
+IMPORTANT
+
+DO NOT IMPLEMENT
+
+Deployment
+
+GitHub
+
+OAuth
+
+External Provider APIs
+
+Billing
+
+Monitoring
+
+Cloud Provisioning
+
+Only build the Provider Intelligence Engine.
+
+====================================================
+
+FINAL VALIDATION
+
+Verify
+
+✓ Existing functionality still works
+
+✓ Knowledge Graph still works
+
+✓ Decision Engine still works
+
+✓ Workflow Engine still works
+
+✓ Provider Registry works
+
+✓ Compatibility Engine works
+
+✓ Provider Comparison works
+
+✓ Provider Dashboard works
+
+✓ No TypeScript errors
+
+✓ No build errors
+
+✓ No lint errors
+
+Mission 7 must prepare Atlas OS for Smart Question Engine and Deployment Planner.
