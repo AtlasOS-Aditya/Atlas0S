@@ -24,8 +24,7 @@ export function useStructuredPlan(projectId: string | null) {
     enabled: !!projectId,
     queryFn: async () => {
       const res = await fetchJson<{ success: boolean; data: StructuredDeploymentPlan }>(
-        `${BASE}/api/v1/projects/${projectId}/deployment-plan/structured`,
-        { method: "POST" }
+        `${BASE}/api/v1/projects/${projectId}/deployment-plan/structured`
       );
       return res.data;
     },
