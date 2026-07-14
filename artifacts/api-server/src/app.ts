@@ -8,8 +8,12 @@ import {
   globalRateLimiter,
 } from "./middleware/security";
 import { errorHandler } from "./middleware/error-handler";
+import { requestIdMiddleware } from "./core/api/request-id";
 
 const app: Express = express();
+
+// Request IDs + Correlation IDs (must be first — other middleware reads res.locals)
+app.use(requestIdMiddleware);
 
 // Security
 app.use(helmetMiddleware);

@@ -1,32 +1,45 @@
 /**
  * Atlas OS — Authentication Engine Interface
  *
- * Provides unified authentication and authorization across providers.
+ * Unified auth: token validation, permission checks, user management.
  * Sprint 2+: Implement with IAuthProviderPlugin backends.
  */
-export interface AuthenticatedUser {
+
+export interface AuthUser {
   id: string;
   email: string;
   name?: string;
-  roles: string[];
+  roles?: string[];
 }
 
-export interface AuthContext {
-  user: AuthenticatedUser;
-  token: string;
-  expiresAt: Date;
+export interface AuthEngineConfig {
+  enabled: boolean;
+  defaultProvider?: string;
+  tokenExpirySeconds?: number;
 }
 
 export interface IAuthenticationEngine {
-  /** Sprint 2+: Validate a request token and return the authenticated user */
-  authenticate(token: string): Promise<AuthContext | null>;
+  /** Initialize the authentication engine */
+  initialize(): Promise<void>;
 
-  /** Sprint 2+: Check if a user has a required permission */
+  /** Shut down the engine gracefully */
+  shutdown(): Promise<void>;
+
+  /** Return the engine's current health */
+  health(): Promise<{ status: "healthy" | "degraded" | "unhealthy"; message?: string }>;
+
+  /** Return the active configuration */
+  configuration(): AuthEngineConfig;
+
+  /** Sprint 2+: Validate a bearer token and return the authenticated user */
+  authenticate(token: string): Promise<AuthUser>;
+
+  /** Sprint 2+: Check if a user has a specific RBAC permission */
   authorize(userId: string, permission: string): Promise<boolean>;
 
   /** Sprint 2+: Create a new user account */
-  createUser(email: string, password?: string): Promise<AuthenticatedUser>;
+  createUser(email: string, password: string): Promise<AuthUser>;
 
-  /** Sprint 2+: Revoke an active token */
+  /** Sprint 2+: Revoke an active token or session */
   revokeToken(token: string): Promise<void>;
 }

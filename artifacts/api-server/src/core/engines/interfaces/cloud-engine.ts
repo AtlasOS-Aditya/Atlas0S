@@ -1,29 +1,46 @@
 /**
  * Atlas OS — Cloud Engine Interface
  *
- * Abstracts cloud provider interactions: resource provisioning, billing,
- * and cross-provider operations.
- * Sprint 2+: Implement with concrete cloud provider plugins.
+ * Abstracts cloud infrastructure provisioning across providers.
+ * Sprint 3+: Implement with ICloudProvider backends.
  */
-export interface CloudResource {
-  id: string;
+
+export interface CloudEngineConfig {
+  enabled: boolean;
+  defaultProvider?: string;
+  defaultRegion?: string;
+}
+
+export interface CloudResourceSummary {
+  resourceId: string;
   type: string;
+  name: string;
   provider: string;
-  region?: string;
-  status: "active" | "provisioning" | "terminated";
-  metadata?: Record<string, unknown>;
+  status: string;
 }
 
 export interface ICloudEngine {
-  /** Sprint 2+: Provision a new cloud resource */
-  provision(type: string, config: Record<string, unknown>): Promise<CloudResource>;
+  /** Initialize the cloud engine */
+  initialize(): Promise<void>;
 
-  /** Sprint 2+: List all provisioned resources for a project */
-  listResources(projectId: string): Promise<CloudResource[]>;
+  /** Shut down the engine gracefully */
+  shutdown(): Promise<void>;
 
-  /** Sprint 2+: Terminate a cloud resource */
+  /** Return the engine's current health */
+  health(): Promise<{ status: "healthy" | "degraded" | "unhealthy"; message?: string }>;
+
+  /** Return the active configuration */
+  configuration(): CloudEngineConfig;
+
+  /** Sprint 3+: Provision a cloud resource */
+  provision(type: string, config: Record<string, unknown>): Promise<CloudResourceSummary>;
+
+  /** Sprint 3+: List all active resources for a project */
+  listResources(projectId: string): Promise<CloudResourceSummary[]>;
+
+  /** Sprint 3+: Destroy a resource */
   terminate(resourceId: string): Promise<void>;
 
-  /** Sprint 2+: Get current billing estimate for a project */
-  estimateCost(projectId: string): Promise<{ monthly: number; currency: string }>;
+  /** Sprint 3+: Get monthly cost estimate for a project */
+  estimateCost(projectId: string): Promise<number>;
 }

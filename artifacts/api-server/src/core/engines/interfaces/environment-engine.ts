@@ -1,30 +1,46 @@
 /**
  * Atlas OS — Environment Engine Interface
  *
- * Manages environment variables: detection, validation, and secure delivery.
- * Sprint 2+: Implement with env-var scanning and secrets vault integration.
+ * Manages environment variables: detection, validation, secure delivery.
+ * Sprint 2+: Implement with project file scanning and secrets management.
  */
-export interface EnvVariable {
+
+export interface EnvVarSpec {
   key: string;
-  detected: boolean;
   required: boolean;
   description?: string;
   defaultValue?: string;
 }
 
-export interface EnvironmentConfig {
-  projectId: string;
-  variables: EnvVariable[];
-  resolvedAt: Date;
+export interface EnvironmentValidation {
+  valid: boolean;
+  missing: string[];
+  extra: string[];
+}
+
+export interface EnvironmentEngineConfig {
+  enabled: boolean;
 }
 
 export interface IEnvironmentEngine {
-  /** Sprint 2+: Scan a project for required environment variables */
-  detect(projectPath: string): Promise<EnvVariable[]>;
+  /** Initialize the environment engine */
+  initialize(): Promise<void>;
 
-  /** Sprint 2+: Validate that all required env vars are provided */
-  validate(projectId: string, provided: Record<string, string>): Promise<{ valid: boolean; missing: string[] }>;
+  /** Shut down the engine gracefully */
+  shutdown(): Promise<void>;
 
-  /** Sprint 2+: Resolve and return the effective environment for a project */
-  resolve(projectId: string): Promise<EnvironmentConfig>;
+  /** Return the engine's current health */
+  health(): Promise<{ status: "healthy" | "degraded" | "unhealthy"; message?: string }>;
+
+  /** Return the active configuration */
+  configuration(): EnvironmentEngineConfig;
+
+  /** Sprint 2+: Scan project files and detect required environment variables */
+  detect(projectPath: string): Promise<EnvVarSpec[]>;
+
+  /** Sprint 2+: Validate a set of env vars against the detected requirements */
+  validate(projectId: string, vars: Record<string, string>): Promise<EnvironmentValidation>;
+
+  /** Sprint 2+: Resolve the effective environment config for a project */
+  resolve(projectId: string): Promise<Record<string, string>>;
 }

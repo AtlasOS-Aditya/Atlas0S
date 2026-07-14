@@ -3,13 +3,28 @@
  *
  * All application events are strongly typed here.
  * New events are added here; subscribers never need to modify the event bus.
+ *
+ * Convention:
+ *   - Every event carries metadata: correlationId, source, version
+ *   - Events are immutable value objects (readonly properties)
+ *   - Names are PascalCase noun phrases: "ProjectCreated", "ZipExtracted"
  */
 
 // ─── Base ─────────────────────────────────────────────────────────────────────
 
+export interface EventMetadata {
+  /** Trace identifier — links events from the same request or job */
+  readonly correlationId?: string;
+  /** Component that published the event (e.g. "project-service") */
+  readonly source?: string;
+  /** Schema version for forward compatibility */
+  readonly version?: number;
+}
+
 export interface AtlasEvent {
   readonly type: string;
   readonly timestamp: Date;
+  readonly metadata?: EventMetadata;
 }
 
 // ─── Project Events ───────────────────────────────────────────────────────────
@@ -45,7 +60,15 @@ export interface ProjectUnarchivedEvent extends AtlasEvent {
   readonly projectName: string;
 }
 
-// ─── Upload Events ────────────────────────────────────────────────────────────
+// ─── Upload / ZIP Events ──────────────────────────────────────────────────────
+
+export interface ZipUploadedEvent extends AtlasEvent {
+  readonly type: "ZipUploaded";
+  readonly projectId: string;
+  readonly uploadId: string;
+  readonly originalFilename: string;
+  readonly sizeBytes: number;
+}
 
 export interface ProjectUploadedEvent extends AtlasEvent {
   readonly type: "ProjectUploaded";
@@ -86,11 +109,37 @@ export interface PluginDisposedEvent extends AtlasEvent {
   readonly providerId: string;
 }
 
+/** Published when a plugin fails initialization or throws during a lifecycle call */
+export interface PluginFailedEvent extends AtlasEvent {
+  readonly type: "PluginFailed";
+  readonly pluginType: string;
+  readonly providerId: string;
+  readonly error: string;
+}
+
+/** @deprecated use PluginFailed — kept for backward compat */
 export interface PluginErrorEvent extends AtlasEvent {
   readonly type: "PluginError";
   readonly pluginType: string;
   readonly providerId: string;
   readonly error: string;
+}
+
+// ─── Future Pipeline Events (Sprint 2+) ──────────────────────────────────────
+
+/** Published when analysis is requested for a project (Sprint 2+) */
+export interface AnalysisRequestedEvent extends AtlasEvent {
+  readonly type: "AnalysisRequested";
+  readonly projectId: string;
+  readonly requestedBy?: string;
+}
+
+/** Published when a deployment is triggered (Sprint 3+) */
+export interface DeploymentRequestedEvent extends AtlasEvent {
+  readonly type: "DeploymentRequested";
+  readonly projectId: string;
+  readonly targetProvider: string;
+  readonly requestedBy?: string;
 }
 
 // ─── System Events ────────────────────────────────────────────────────────────
@@ -112,12 +161,16 @@ export type AtlasEventMap = {
   ProjectDeleted: ProjectDeletedEvent;
   ProjectArchived: ProjectArchivedEvent;
   ProjectUnarchived: ProjectUnarchivedEvent;
+  ZipUploaded: ZipUploadedEvent;
   ProjectUploaded: ProjectUploadedEvent;
   ZipExtracted: ZipExtractedEvent;
   PluginRegistered: PluginRegisteredEvent;
   PluginLoaded: PluginLoadedEvent;
   PluginDisposed: PluginDisposedEvent;
+  PluginFailed: PluginFailedEvent;
   PluginError: PluginErrorEvent;
+  AnalysisRequested: AnalysisRequestedEvent;
+  DeploymentRequested: DeploymentRequestedEvent;
   SystemStarted: SystemStartedEvent;
   SystemShuttingDown: SystemShuttingDownEvent;
 };

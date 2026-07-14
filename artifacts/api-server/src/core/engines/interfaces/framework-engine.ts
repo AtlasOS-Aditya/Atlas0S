@@ -1,25 +1,42 @@
 /**
  * Atlas OS — Framework Engine Interface
  *
- * Detects and understands project frameworks to power analysis and deployment.
- * Sprint 2+: Implement with IFrameworkPlugin detectors.
+ * Detects project frameworks to power analysis and build configuration.
+ * Sprint 2+: Implement with IFrameworkPlugin and IFrameworkProvider backends.
  */
-export interface FrameworkInfo {
+
+export interface DetectedFramework {
+  id: string;
   name: string;
   version?: string;
-  confidence: number;
+  confidence: number; // 0.0–1.0
   buildCommand?: string;
-  startCommand?: string;
-  outputDirectory?: string;
+  outputDir?: string;
+}
+
+export interface FrameworkEngineConfig {
+  enabled: boolean;
 }
 
 export interface IFrameworkEngine {
-  /** Sprint 2+: Detect which framework(s) are used in a project */
-  detect(projectPath: string): Promise<FrameworkInfo[]>;
+  /** Initialize the framework engine */
+  initialize(): Promise<void>;
 
-  /** Sprint 2+: Return the best candidate framework for a project */
-  primary(projectPath: string): Promise<FrameworkInfo | null>;
+  /** Shut down the engine gracefully */
+  shutdown(): Promise<void>;
 
-  /** Sprint 2+: Return the list of supported framework names */
+  /** Return the engine's current health */
+  health(): Promise<{ status: "healthy" | "degraded" | "unhealthy"; message?: string }>;
+
+  /** Return the active configuration */
+  configuration(): FrameworkEngineConfig;
+
+  /** Sprint 2+: Detect all frameworks present at a path */
+  detect(projectPath: string): Promise<DetectedFramework[]>;
+
+  /** Sprint 2+: Return the highest-confidence framework at a path */
+  primary(projectPath: string): Promise<DetectedFramework | null>;
+
+  /** Sprint 2+: List all framework IDs this engine can detect */
   supportedFrameworks(): string[];
 }
