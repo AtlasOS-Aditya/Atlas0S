@@ -1,0 +1,218 @@
+🚨 CRITICAL INSTRUCTIONS
+
+This is an EXISTING production application.
+
+Mission 1–10 are COMPLETE.
+
+DO NOT redesign architecture.
+
+DO NOT refactor working modules.
+
+DO NOT modify existing UI unnecessarily.
+
+Reuse the existing:
+
+- Project Intelligence
+- Knowledge Graph
+- Decision Engine
+- Workflow Engine
+- Provider Intelligence
+- Deployment Planner
+- Repository Connector
+- Credential Vault
+
+Implement ONLY the minimum code required for a real deployment workflow.
+
+====================================================
+
+MISSION
+
+M-011
+
+ONE-CLICK DEPLOYMENT (MVP)
+
+====================================================
+
+OBJECTIVE
+
+Allow Atlas OS to deploy a project using the Deployment Plan created in Mission 9.
+
+Support ONLY
+
+Frontend → Vercel
+
+Backend → Render
+
+Database → Neon
+
+====================================================
+
+DEPLOYMENT FLOW
+
+1. Validate Deployment Plan
+
+2. Validate Credentials
+
+3. Validate Required Environment Variables
+
+4. Validate Repository Connection
+
+5. Create Deployment Job
+
+6. Execute Deployment Pipeline
+
+7. Track Deployment Status
+
+8. Save Deployment Results
+
+====================================================
+
+DEPLOYMENT PIPELINE
+
+Frontend
+
+Deploy to Vercel
+
+Backend
+
+Deploy to Render
+
+Database
+
+Connect to existing Neon database
+
+(Do NOT automatically provision a database yet.)
+
+====================================================
+
+DEPLOYMENT STATUS
+
+Support
+
+Queued
+
+Preparing
+
+Deploying Frontend
+
+Deploying Backend
+
+Completed
+
+Failed
+
+Cancelled
+
+====================================================
+
+DEPLOYMENT LOGS
+
+Display
+
+Current Step
+
+Timestamp
+
+Provider
+
+Status
+
+Errors
+
+Warnings
+
+====================================================
+
+USER INTERFACE
+
+Create
+
+Deployment Progress Page
+
+Deployment Status Card
+
+Deployment Logs Panel
+
+Deployment Summary
+
+Live URLs
+
+Retry Button
+
+====================================================
+
+REST API
+
+POST /deployments/start
+
+GET /deployments/{id}
+
+GET /deployments/{id}/logs
+
+POST /deployments/{id}/cancel
+
+POST /deployments/{id}/retry
+
+====================================================
+
+DATABASE
+
+Persist
+
+Deployment Runs
+
+Deployment Logs
+
+Deployment Results
+
+Live URLs
+
+Deployment Status
+
+====================================================
+
+IMPORTANT
+
+Support ONLY
+
+Vercel
+
+Render
+
+Existing Neon Database
+
+DO NOT add additional providers.
+
+DO NOT implement rollback.
+
+DO NOT implement monitoring.
+
+DO NOT implement GitHub Actions.
+
+Keep this MVP-focused.
+
+====================================================
+
+FINAL VALIDATION
+
+Verify
+
+✓ Existing functionality works
+
+✓ Deployment Plan integrates correctly
+
+✓ Credentials are validated
+
+✓ Deployment Pipeline executes
+
+✓ Deployment Status updates correctly
+
+✓ Logs are visible
+
+✓ Live URLs are saved
+
+✓ No TypeScript errors
+
+✓ No build errors
+
+Mission 11 should allow a user to deploy an application end-to-end using the generated deployment plan.

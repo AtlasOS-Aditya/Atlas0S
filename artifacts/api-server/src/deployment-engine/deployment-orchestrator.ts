@@ -1,0 +1,294 @@
+/**
+ * Deployment Orchestrator
+ *
+ * Runs the full deployment pipeline asynchronously:
+ *   1. Preparing   — validate plan, credentials, repository
+ *   2. Frontend    — deploy to Vercel
+ *   3. Backend     — deploy to Render
+ *   4. Database    — connect Neon
+ *   5. Complete / Failed
+ *
+ * The orchestrator is fire-and-forget from the HTTP handler's perspective.
+ * Status + logs are written to the DB; the client polls.
+ */
+import { logger } from "../lib/logger";
+import { deploymentRunRepository } from "./deployment-run-repository";
+import { deploymentLogRepository } from "./deployment-log-repository";
+import { vercelDeployer } from "./vercel-deployer";
+import { renderDeployer } from "./render-deployer";
+import { neonConnector } from "./neon-connector";
+import { credentialService } from "../credential-vault/credential-service";
+import { deploymentPlanService } from "../deployment-planner/deployment-plan-service";
+import { repositoryRepository } from "../repository-connector/repository-repository";
+import { projectSettingsRepository } from "../repository-connector/project-settings-repository";
+import { db } from "@workspace/db";
+import { credentials } from "@workspace/db/schema";
+import { eq } from "drizzle-orm";
+import type { DeploymentRunStatus, ProviderDeployResult } from "./types";
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+async function log(
+  runId: string,
+  step: string,
+  level: "info" | "success" | "warning" | "error",
+  message: string,
+  provider?: string,
+): Promise<void> {
+  try {
+    await deploymentLogRepository.append(runId, step, level, message, provider);
+  } catch (err) {
+    logger.error({ err, runId }, "Failed to write deployment log");
+  }
+}
+
+async function setStatus(runId: string, status: DeploymentRunStatus, extra?: Parameters<typeof deploymentRunRepository.setStatus>[2]): Promise<void> {
+  try {
+    await deploymentRunRepository.setStatus(runId, status, extra);
+  } catch (err) {
+    logger.error({ err, runId, status }, "Failed to update deployment run status");
+  }
+}
+
+/** Find the first credential for a given provider (prefers valid, falls back to untested) */
+async function findCredential(provider: "vercel" | "render" | "neon"): Promise<{ id: string; decrypted: string } | null> {
+  const rows = await db
+    .select()
+    .from(credentials)
+    .where(eq(credentials.provider, provider));
+
+  // Prefer valid, then untested
+  const valid = rows.find((r) => r.status === "valid");
+  const untested = rows.find((r) => r.status === "untested");
+  const chosen = valid ?? untested;
+  if (!chosen) return null;
+
+  const decrypted = await credentialService.getDecryptedValue(chosen.id);
+  if (!decrypted) return null;
+
+  return { id: chosen.id, decrypted };
+}
+
+// ─── Orchestrator ─────────────────────────────────────────────────────────────
+
+export class DeploymentOrchestrator {
+  async run(runId: string, projectId: string, planId: string | null): Promise<void> {
+    logger.info({ runId, projectId }, "Deployment pipeline starting");
+
+    // ── STEP 1: Preparing ────────────────────────────────────────────────────
+
+    await setStatus(runId, "preparing");
+    await log(runId, "validate", "info", "Starting deployment pipeline...");
+
+    // Validate deployment plan
+    let projectName = "atlas-project";
+    if (planId) {
+      await log(runId, "validate", "info", `Loading deployment plan ${planId}...`);
+      const plan = await deploymentPlanService.getPlanById(planId);
+      if (!plan) {
+        await log(runId, "validate", "error", `Deployment plan ${planId} not found`);
+        await setStatus(runId, "failed", { errorMessage: "Deployment plan not found" });
+        return;
+      }
+      projectName = plan.projectSummary?.name ?? projectName;
+      await log(runId, "validate", "success", `Deployment plan loaded — confidence ${plan.overallConfidence}%`);
+    } else {
+      await log(runId, "validate", "info", "No deployment plan specified — proceeding with project defaults");
+    }
+
+    // Validate credentials
+    await log(runId, "validate", "info", "Checking provider credentials...");
+    const vercelCred = await findCredential("vercel");
+    const renderCred = await findCredential("render");
+    const neonCred = await findCredential("neon");
+
+    const missingProviders: string[] = [];
+    if (!vercelCred) missingProviders.push("Vercel");
+    if (!renderCred) missingProviders.push("Render");
+    if (!neonCred) missingProviders.push("Neon");
+
+    if (missingProviders.length === 3) {
+      const msg = "No provider credentials found — add Vercel, Render, and Neon credentials in the Vault";
+      await log(runId, "validate", "error", msg);
+      await setStatus(runId, "failed", { errorMessage: msg });
+      return;
+    }
+
+    if (vercelCred) await log(runId, "validate", "success", "Vercel credential found");
+    else await log(runId, "validate", "warning", "No Vercel credential — frontend deployment will be skipped");
+    if (renderCred) await log(runId, "validate", "success", "Render credential found");
+    else await log(runId, "validate", "warning", "No Render credential — backend deployment will be skipped");
+    if (neonCred) await log(runId, "validate", "success", "Neon credential found");
+    else await log(runId, "validate", "warning", "No Neon credential — database connection will be skipped");
+
+    // Validate repository
+    await log(runId, "validate", "info", "Checking repository connection...");
+    const settings = await projectSettingsRepository.getByProject(projectId);
+    let repoOwner: string | null = null;
+    let repoName: string | null = null;
+    let repoUrl: string | null = null;
+    let branch = "main";
+
+    if (settings?.repositoryId) {
+      const repo = await repositoryRepository.findById(settings.repositoryId);
+      if (repo) {
+        repoOwner = repo.repoOwner;
+        repoName = repo.repoName;
+        repoUrl = repo.repoUrl;
+        branch = settings.branch ?? repo.branch ?? "main";
+        await log(runId, "validate", "success", `Repository connected: ${repoOwner}/${repoName} @ ${branch}`);
+      } else {
+        await log(runId, "validate", "warning", "Configured repository not found — using project name fallback");
+      }
+    } else {
+      // Try any repo linked to this project
+      const repos = await repositoryRepository.findByProject(projectId);
+      if (repos[0]) {
+        repoOwner = repos[0].repoOwner;
+        repoName = repos[0].repoName;
+        repoUrl = repos[0].repoUrl;
+        branch = repos[0].branch ?? "main";
+        await log(runId, "validate", "success", `Repository found: ${repoOwner}/${repoName} @ ${branch}`);
+      } else {
+        await log(runId, "validate", "warning", "No repository connected to this project — providers will create a project without a linked repo");
+      }
+    }
+
+    await log(runId, "validate", "success", "Validation complete — starting deployment pipeline");
+
+    // ── STEP 2: Deploy Frontend (Vercel) ─────────────────────────────────────
+
+    let frontendUrl: string | undefined;
+    let backendUrl: string | undefined;
+    let databaseUrl: string | undefined;
+
+    if (vercelCred) {
+      await setStatus(runId, "deploying_frontend");
+      await log(runId, "frontend", "info", "Deploying frontend to Vercel...", "Vercel");
+
+      let vercelResult: ProviderDeployResult;
+      try {
+        vercelResult = await vercelDeployer.deploy({
+          token: vercelCred.decrypted,
+          projectName,
+          repoOwner: repoOwner ?? "unknown",
+          repoName: repoName ?? projectName,
+          branch,
+        });
+      } catch (err: unknown) {
+        vercelResult = {
+          success: false,
+          message: `Unexpected error: ${err instanceof Error ? err.message : String(err)}`,
+          logs: [],
+        };
+      }
+
+      // Write provider logs
+      for (const entry of vercelResult.logs) {
+        await log(runId, "frontend", entry.level, entry.message, "Vercel");
+      }
+
+      if (vercelResult.success) {
+        frontendUrl = vercelResult.url;
+        await setStatus(runId, "deploying_frontend", { frontendUrl, frontendProvider: "Vercel" });
+        await log(runId, "frontend", "success", `Frontend deployed: ${frontendUrl}`, "Vercel");
+      } else {
+        await log(runId, "frontend", "warning", "Frontend deployment failed — continuing with remaining steps", "Vercel");
+      }
+    }
+
+    // ── STEP 3: Deploy Backend (Render) ──────────────────────────────────────
+
+    if (renderCred) {
+      await setStatus(runId, "deploying_backend");
+      await log(runId, "backend", "info", "Deploying backend to Render...", "Render");
+
+      let renderResult: ProviderDeployResult;
+      try {
+        renderResult = await renderDeployer.deploy({
+          token: renderCred.decrypted,
+          projectName,
+          repoUrl: repoUrl ?? `https://github.com/${repoOwner ?? "unknown"}/${repoName ?? projectName}`,
+          branch,
+        });
+      } catch (err: unknown) {
+        renderResult = {
+          success: false,
+          message: `Unexpected error: ${err instanceof Error ? err.message : String(err)}`,
+          logs: [],
+        };
+      }
+
+      for (const entry of renderResult.logs) {
+        await log(runId, "backend", entry.level, entry.message, "Render");
+      }
+
+      if (renderResult.success) {
+        backendUrl = renderResult.url;
+        await setStatus(runId, "deploying_backend", { backendUrl, backendProvider: "Render" });
+        await log(runId, "backend", "success", `Backend deployed: ${backendUrl}`, "Render");
+      } else {
+        await log(runId, "backend", "warning", "Backend deployment failed — continuing with remaining steps", "Render");
+      }
+    }
+
+    // ── STEP 4: Connect Database (Neon) ──────────────────────────────────────
+
+    if (neonCred) {
+      await setStatus(runId, "connecting_database");
+      await log(runId, "database", "info", "Connecting to Neon database...", "Neon");
+
+      let neonResult: ProviderDeployResult;
+      try {
+        neonResult = await neonConnector.connect({ token: neonCred.decrypted });
+      } catch (err: unknown) {
+        neonResult = {
+          success: false,
+          message: `Unexpected error: ${err instanceof Error ? err.message : String(err)}`,
+          logs: [],
+        };
+      }
+
+      for (const entry of neonResult.logs) {
+        await log(runId, "database", entry.level, entry.message, "Neon");
+      }
+
+      if (neonResult.success) {
+        databaseUrl = neonResult.url;
+        await setStatus(runId, "connecting_database", { databaseUrl, databaseProvider: "Neon" });
+        await log(runId, "database", "success", `Database connected: ${databaseUrl}`, "Neon");
+      } else {
+        await log(runId, "database", "warning", "Database connection failed", "Neon");
+      }
+    }
+
+    // ── STEP 5: Complete ──────────────────────────────────────────────────────
+
+    const atLeastOneSucceeded = frontendUrl ?? backendUrl ?? databaseUrl;
+
+    if (atLeastOneSucceeded) {
+      await log(runId, "complete", "success", "Deployment pipeline completed");
+      if (frontendUrl) await log(runId, "complete", "info", `Frontend: ${frontendUrl}`);
+      if (backendUrl) await log(runId, "complete", "info", `Backend: ${backendUrl}`);
+      if (databaseUrl) await log(runId, "complete", "info", `Database: ${databaseUrl}`);
+
+      await setStatus(runId, "completed", {
+        frontendUrl,
+        backendUrl,
+        databaseUrl,
+        frontendProvider: frontendUrl ? "Vercel" : undefined,
+        backendProvider: backendUrl ? "Render" : undefined,
+        databaseProvider: databaseUrl ? "Neon" : undefined,
+        completedAt: new Date(),
+      });
+    } else {
+      const msg = "All provider deployments failed — check credentials and try again";
+      await log(runId, "complete", "error", msg);
+      await setStatus(runId, "failed", { errorMessage: msg, completedAt: new Date() });
+    }
+
+    logger.info({ runId, projectId, status: atLeastOneSucceeded ? "completed" : "failed" }, "Deployment pipeline finished");
+  }
+}
+
+export const deploymentOrchestrator = new DeploymentOrchestrator();

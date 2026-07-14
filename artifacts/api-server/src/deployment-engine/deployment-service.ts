@@ -1,0 +1,66 @@
+import { logger } from "../lib/logger";
+import { deploymentRunRepository } from "./deployment-run-repository";
+import { deploymentLogRepository } from "./deployment-log-repository";
+import { deploymentOrchestrator } from "./deployment-orchestrator";
+import type { DeploymentRun, DeploymentLog, StartDeploymentInput } from "./types";
+
+export class DeploymentService {
+  private static instance: DeploymentService;
+  static getInstance(): DeploymentService {
+    if (!DeploymentService.instance)
+      DeploymentService.instance = new DeploymentService();
+    return DeploymentService.instance;
+  }
+
+  /** Start a new deployment run. Returns immediately with the queued run. */
+  async start(input: StartDeploymentInput): Promise<DeploymentRun> {
+    const run = await deploymentRunRepository.create(
+      input.projectId,
+      input.planId ?? null,
+      { startedVia: "api" },
+    );
+
+    // Fire-and-forget — pipeline updates status/logs in DB
+    deploymentOrchestrator.run(run.id, input.projectId, input.planId ?? null).catch((err) => {
+      logger.error({ err, runId: run.id }, "Unhandled error in deployment pipeline");
+    });
+
+    return run;
+  }
+
+  async getById(id: string): Promise<DeploymentRun | null> {
+    return deploymentRunRepository.findById(id);
+  }
+
+  async listByProject(projectId: string): Promise<DeploymentRun[]> {
+    return deploymentRunRepository.listByProject(projectId);
+  }
+
+  async listAll(): Promise<DeploymentRun[]> {
+    return deploymentRunRepository.listAll();
+  }
+
+  async getLogs(runId: string): Promise<DeploymentLog[]> {
+    return deploymentLogRepository.listByRun(runId);
+  }
+
+  async cancel(id: string): Promise<DeploymentRun | null> {
+    const run = await deploymentRunRepository.findById(id);
+    if (!run) return null;
+    if (run.status === "completed" || run.status === "failed" || run.status === "cancelled") return run;
+
+    await deploymentRunRepository.setStatus(id, "cancelled", { completedAt: new Date() });
+    await deploymentLogRepository.append(id, "cancel", "warning", "Deployment cancelled by user");
+    return deploymentRunRepository.findById(id);
+  }
+
+  async retry(id: string): Promise<DeploymentRun | null> {
+    const original = await deploymentRunRepository.findById(id);
+    if (!original) return null;
+
+    // Retry by starting a fresh run with the same project/plan
+    return this.start({ projectId: original.projectId, planId: original.planId });
+  }
+}
+
+export const deploymentService = DeploymentService.getInstance();
