@@ -8,6 +8,7 @@ import intelligenceRouter from "./intelligence";
 import graphRouter from "./graph";
 import aiEngineRouter from "./ai-engine";
 import workflowsRouter from "./workflows";
+import providersRouter from "./providers";
 
 const router = Router();
 
@@ -21,6 +22,8 @@ router.use("/projects/:id/graph", graphRouter);
 router.use("/projects/:id/ai-engine", aiEngineRouter);
 // Workflow routes
 router.use("/", workflowsRouter);
+// Provider Intelligence routes
+router.use("/", providersRouter);
 router.use("/dashboard", dashboardRouter);
 router.use("/platform", platformRouter);
 router.use("/settings", settingsRouter);

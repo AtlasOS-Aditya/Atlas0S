@@ -11,6 +11,7 @@ import ProjectDetail from '@/pages/project-detail';
 import UploadProject from '@/pages/upload-project';
 import Settings from '@/pages/settings';
 import WorkflowsPage from '@/pages/workflows';
+import ProvidersPage from '@/pages/providers';
 import NotFound from '@/pages/not-found';
 
 const queryClient = new QueryClient();
@@ -24,6 +25,7 @@ function Router() {
         <Route path="/projects/:id" component={ProjectDetail} />
         <Route path="/projects/:id/upload" component={UploadProject} />
         <Route path="/workflows" component={WorkflowsPage} />
+        <Route path="/providers" component={ProvidersPage} />
         <Route path="/settings" component={Settings} />
         <Route component={NotFound} />
       </Switch>

@@ -5,3 +5,4 @@
 - [Atlas OS Mission 4 knowledge graph](atlas-os-mission4.md) — graph engine architecture, req.body guard, React Flow setup, version history pattern
 - [Atlas OS Mission 5 AI engine](atlas-os-mission5.md) — context/rule/decision/recommendation/explanation engines; confidence weighting; plugin interfaces for M6 LLM integration
 - [Atlas OS Mission 6 workflow engine](atlas-os-mission6.md) — orchestration engine, 10 step types, 10 templates, waiting/pause/retry, ReactFlow named-import rule, flat event shape rule
+- [Atlas OS Mission 7 provider intelligence](atlas-os-mission7.md) — 34 built-in providers, 5 tables, compatibility/comparison/discovery engines, plugin registry, Provider Dashboard

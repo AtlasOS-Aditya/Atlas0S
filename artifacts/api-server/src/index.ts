@@ -9,6 +9,7 @@ import { intelligenceService } from "./intelligence/intelligence-service";
 import { knowledgeGraphService } from "./knowledge-graph/knowledge-graph-service";
 import { aiEngineService } from "./ai-engine/ai-engine-service";
 import { workflowEngineService } from "./workflow-engine/workflow-engine-service";
+import { providerEngineService } from "./provider-engine/provider-engine-service";
 
 const rawPort = process.env["PORT"];
 
@@ -75,6 +76,9 @@ const server = app.listen(port, async (err?: Error) => {
 
   // Initialize all registered plugins after the server is bound
   await pluginLoader.initializeAll();
+
+  // Initialize Provider Intelligence Engine (seeds 34 built-in providers)
+  await providerEngineService.initialize();
 
   logger.info({ port }, "Server listening");
 
