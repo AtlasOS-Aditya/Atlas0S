@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter"
-import { Activity, Box, Settings, Database, GitBranch, Cpu, Rocket, Map, Shield, FolderGit2 } from "lucide-react"
+import { Activity, Box, Settings, Database, GitBranch, Cpu, Rocket, Map, Shield, FolderGit2, Play } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const navItems = [
@@ -9,6 +9,7 @@ const navItems = [
   { href: "/providers", label: "Providers", icon: Cpu },
   { href: "/deployment", label: "Deployment", icon: Rocket },
   { href: "/deployment-plan", label: "Plan", icon: Map },
+  { href: "/deploy", label: "Deploy", icon: Play },
   { href: "/repositories", label: "Repositories", icon: FolderGit2 },
   { href: "/vault", label: "Vault", icon: Shield },
   { href: "/settings", label: "System", icon: Settings },
