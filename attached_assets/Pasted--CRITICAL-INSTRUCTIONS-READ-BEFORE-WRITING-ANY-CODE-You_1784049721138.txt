@@ -1,0 +1,395 @@
+🚨 CRITICAL INSTRUCTIONS — READ BEFORE WRITING ANY CODE
+
+You are continuing an EXISTING enterprise SaaS platform called Atlas OS.
+
+Mission 1 (Platform Foundation), Mission 2 (Core Infrastructure), and Mission 3 (Project Intelligence Engine) are COMPLETE.
+
+DO NOT rewrite existing code.
+
+DO NOT redesign the UI.
+
+DO NOT modify working features.
+
+DO NOT remove any architecture.
+
+DO NOT implement Deployment.
+
+DO NOT implement GitHub integration.
+
+DO NOT implement OpenAI.
+
+DO NOT change existing APIs.
+
+Your objective is ONLY to build the Project Knowledge Graph Engine.
+
+====================================================
+
+MISSION
+
+M-004
+
+PROJECT KNOWLEDGE GRAPH ENGINE
+
+====================================================
+
+OBJECTIVE
+
+Atlas OS currently understands projects.
+
+Now Atlas must remember and organize that understanding.
+
+Build a Project Knowledge Graph.
+
+The Knowledge Graph becomes the Single Source of Truth for every uploaded project.
+
+Every future AI Agent must query the Knowledge Graph instead of rescanning project files.
+
+====================================================
+
+KNOWLEDGE GRAPH
+
+Design a graph-based domain model.
+
+Each Project contains nodes and relationships.
+
+Example
+
+Project
+
+├── Languages
+
+├── Frameworks
+
+├── Frontend
+
+├── Backend
+
+├── APIs
+
+├── Routes
+
+├── Databases
+
+├── ORM
+
+├── Authentication
+
+├── Storage
+
+├── Environment Variables
+
+├── Build Commands
+
+├── Start Commands
+
+├── Docker
+
+├── Dependencies
+
+├── Packages
+
+├── Services
+
+├── Configuration Files
+
+├── Cloud Recommendations
+
+└── Deployment Metadata
+
+Relationships should be queryable.
+
+====================================================
+
+GRAPH ENGINE
+
+Build
+
+KnowledgeGraph
+
+GraphNode
+
+GraphRelationship
+
+GraphBuilder
+
+GraphSerializer
+
+GraphRepository
+
+GraphQueryEngine
+
+GraphIndexer
+
+GraphCache
+
+====================================================
+
+NODE TYPES
+
+Support
+
+Project
+
+Directory
+
+File
+
+Language
+
+Framework
+
+Package
+
+Dependency
+
+Database
+
+ORM
+
+Authentication
+
+Storage
+
+Cloud
+
+EnvironmentVariable
+
+API
+
+Route
+
+BuildCommand
+
+StartCommand
+
+Docker
+
+Configuration
+
+AIProvider
+
+Service
+
+====================================================
+
+RELATIONSHIP TYPES
+
+Support
+
+USES
+
+DEPENDS_ON
+
+CONTAINS
+
+GENERATES
+
+CONNECTS_TO
+
+IMPORTS
+
+CALLS
+
+EXPOSES
+
+IMPLEMENTS
+
+EXTENDS
+
+REFERENCES
+
+====================================================
+
+GRAPH BUILDER
+
+Convert Project Intelligence results into the Knowledge Graph.
+
+Do NOT rescan files.
+
+Reuse existing intelligence.
+
+====================================================
+
+GRAPH QUERY ENGINE
+
+Support queries such as
+
+Find all Frameworks
+
+Find Backend
+
+Find Frontend
+
+Find Databases
+
+Find Missing Environment Variables
+
+Find AI Providers
+
+Find Authentication
+
+Find APIs
+
+Find Build Commands
+
+Find Docker
+
+Find Services
+
+Find Project Health
+
+Find Deployment Metadata
+
+====================================================
+
+GRAPH STORAGE
+
+Persist the graph.
+
+Support loading.
+
+Support updates.
+
+Support version history.
+
+====================================================
+
+GRAPH CACHE
+
+Implement caching.
+
+Avoid rebuilding the graph unnecessarily.
+
+====================================================
+
+GRAPH VISUALIZATION
+
+Create a professional UI.
+
+Display
+
+Interactive Graph
+
+Node Details
+
+Relationship Details
+
+Search
+
+Filters
+
+Zoom
+
+Expand
+
+Collapse
+
+Dark Mode
+
+====================================================
+
+GRAPH API
+
+Create REST APIs.
+
+Examples
+
+/projects/{id}/graph
+
+/projects/{id}/graph/query
+
+/projects/{id}/graph/export
+
+====================================================
+
+EXPORT
+
+Support
+
+JSON
+
+YAML
+
+Markdown Summary
+
+====================================================
+
+DOCUMENTATION
+
+Generate
+
+KnowledgeGraph.md
+
+GraphArchitecture.md
+
+NodeTypes.md
+
+RelationshipTypes.md
+
+====================================================
+
+QUALITY
+
+Strict TypeScript
+
+SOLID
+
+Repository Pattern
+
+Factory Pattern
+
+Strategy Pattern
+
+Dependency Injection
+
+No duplicate code
+
+====================================================
+
+IMPORTANT
+
+DO NOT IMPLEMENT
+
+AI Decisions
+
+Deployment
+
+GitHub
+
+Hosting
+
+Cloud Providers
+
+Smart Questions
+
+Monitoring
+
+Analytics
+
+Only build the Knowledge Graph Engine.
+
+====================================================
+
+FINAL VALIDATION
+
+Verify
+
+✓ Existing functionality still works
+
+✓ Project Intelligence works
+
+✓ Graph is generated
+
+✓ Graph persists
+
+✓ Graph API works
+
+✓ Graph visualization works
+
+✓ No TypeScript errors
+
+✓ No build errors
+
+✓ No lint errors
+
+Mission 4 must prepare Atlas OS for AI Decision Engine (Mission 5).

@@ -6,6 +6,7 @@ import { eventBus } from "./core/events/event-bus";
 import { healthRegistry } from "./core/health/health-registry";
 import { ProcessLivenessCheck, MemoryHealthCheck } from "./core/health/health-check";
 import { intelligenceService } from "./intelligence/intelligence-service";
+import { knowledgeGraphService } from "./knowledge-graph/knowledge-graph-service";
 
 const rawPort = process.env["PORT"];
 
@@ -37,6 +38,17 @@ eventBus.subscribe("ZipExtracted", async (event) => {
     await intelligenceService.triggerAnalysis(event.projectId);
   } catch (err) {
     logger.error({ err, projectId: event.projectId }, "Failed to auto-trigger intelligence analysis");
+  }
+});
+
+// ─── Auto-trigger knowledge graph build on analysis completion ────────────────
+
+eventBus.subscribe("AnalysisCompleted", async (event) => {
+  try {
+    logger.info({ projectId: event.projectId, analysisId: event.analysisId }, "Auto-triggering graph build after analysis");
+    await knowledgeGraphService.triggerBuild(event.projectId, event.analysisId);
+  } catch (err) {
+    logger.error({ err, projectId: event.projectId }, "Failed to auto-trigger graph build");
   }
 });
 
