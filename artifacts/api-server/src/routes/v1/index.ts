@@ -4,11 +4,14 @@ import dashboardRouter from "./dashboard";
 import platformRouter from "./platform";
 import settingsRouter from "./settings";
 import healthRouter from "../health";
+import intelligenceRouter from "./intelligence";
 
 const router = Router();
 
 router.use(healthRouter);
 router.use("/projects", projectsRouter);
+// Intelligence routes are nested under projects
+router.use("/projects/:id/intelligence", intelligenceRouter);
 router.use("/dashboard", dashboardRouter);
 router.use("/platform", platformRouter);
 router.use("/settings", settingsRouter);

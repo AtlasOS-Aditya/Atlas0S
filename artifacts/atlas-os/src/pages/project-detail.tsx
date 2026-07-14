@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatBytes, formatDate } from "@/lib/utils"
 import { Box, HardDrive, UploadCloud, Folder, File, FileText, ChevronRight, Activity, Trash2, Archive, ArchiveRestore } from "lucide-react"
 import { toast } from "sonner"
+import { IntelligencePanel } from "@/components/intelligence/IntelligencePanel"
 interface FileNode { name: string; path: string; type: "file" | "directory"; extension?: string | null; sizeBytes?: number | null; children?: FileNode[] | null }
 
 export default function ProjectDetail() {
@@ -125,16 +126,22 @@ export default function ProjectDetail() {
         </Card>
       </div>
 
-      <Tabs defaultValue="files" className="w-full">
+      <Tabs defaultValue="intelligence" className="w-full">
         <TabsList className="w-full justify-start border-b rounded-none bg-transparent h-auto p-0">
-          <TabsTrigger value="files" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 text-xs font-mono uppercase tracking-wider">
+          <TabsTrigger value="intelligence" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 px-4 text-xs font-mono uppercase tracking-wider">
+            Intelligence
+          </TabsTrigger>
+          <TabsTrigger value="files" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 px-4 text-xs font-mono uppercase tracking-wider">
             File Tree
           </TabsTrigger>
-          <TabsTrigger value="history" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 text-xs font-mono uppercase tracking-wider">
+          <TabsTrigger value="history" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 px-4 text-xs font-mono uppercase tracking-wider">
             Event Log
           </TabsTrigger>
         </TabsList>
         <div className="pt-4">
+          <TabsContent value="intelligence" className="mt-0 outline-none">
+            <IntelligencePanel projectId={id} />
+          </TabsContent>
           <TabsContent value="files" className="mt-0 outline-none">
             <Card className="border-muted bg-card/50">
               <CardContent className="p-0">

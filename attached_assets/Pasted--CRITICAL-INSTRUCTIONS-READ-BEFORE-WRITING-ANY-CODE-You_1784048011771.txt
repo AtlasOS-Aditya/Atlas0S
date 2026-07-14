@@ -1,0 +1,476 @@
+🚨 CRITICAL INSTRUCTIONS — READ BEFORE WRITING ANY CODE
+
+You are continuing an EXISTING production-ready SaaS platform called Atlas OS.
+
+Mission 1 (Platform Foundation) and Mission 2 (Core Infrastructure Engine) are already complete.
+
+DO NOT rewrite existing code.
+
+DO NOT refactor working functionality.
+
+DO NOT redesign the UI.
+
+DO NOT modify plugin architecture.
+
+DO NOT modify engine architecture.
+
+DO NOT implement deployment.
+
+DO NOT implement GitHub integration.
+
+Only EXTEND the current architecture.
+
+====================================================
+
+MISSION 3
+
+PROJECT INTELLIGENCE ENGINE
+
+====================================================
+
+OBJECTIVE
+
+When a user uploads a ZIP file, Atlas OS should intelligently understand the entire software project.
+
+Think like a Senior Software Architect.
+
+Do NOT deploy anything.
+
+Only analyze.
+
+====================================================
+
+PROJECT SCANNER
+
+Build a Project Scanner Engine.
+
+The scanner should recursively inspect every file.
+
+Collect:
+
+• Folder Structure
+• File Structure
+• File Types
+• File Count
+• Folder Count
+• Total Size
+• Hidden Files
+• Configuration Files
+• Lock Files
+• Build Files
+
+Generate a complete Project Tree.
+
+====================================================
+
+FRAMEWORK DETECTION
+
+Automatically detect
+
+React
+
+Next.js
+
+Vue
+
+Nuxt
+
+Angular
+
+Svelte
+
+Astro
+
+Express
+
+NestJS
+
+Fastify
+
+Hono
+
+FastAPI
+
+Flask
+
+Django
+
+Laravel
+
+Spring Boot
+
+ASP.NET
+
+Go
+
+Ruby on Rails
+
+Flutter Web
+
+Electron
+
+Docker
+
+Docker Compose
+
+Nx
+
+TurboRepo
+
+pnpm Workspace
+
+====================================================
+
+LANGUAGE DETECTION
+
+Detect
+
+TypeScript
+
+JavaScript
+
+Python
+
+Java
+
+Go
+
+PHP
+
+C#
+
+Rust
+
+Ruby
+
+====================================================
+
+PACKAGE MANAGER
+
+Detect
+
+npm
+
+pnpm
+
+yarn
+
+bun
+
+====================================================
+
+DATABASE DETECTION
+
+Detect
+
+PostgreSQL
+
+MySQL
+
+SQLite
+
+MongoDB
+
+Redis
+
+Supabase
+
+Neon
+
+PlanetScale
+
+====================================================
+
+ORM DETECTION
+
+Detect
+
+Drizzle
+
+Prisma
+
+TypeORM
+
+Sequelize
+
+Mongoose
+
+====================================================
+
+AUTHENTICATION DETECTION
+
+Detect
+
+JWT
+
+Clerk
+
+Supabase Auth
+
+Firebase
+
+NextAuth
+
+Passport
+
+====================================================
+
+STORAGE DETECTION
+
+Detect
+
+Cloudinary
+
+AWS S3
+
+Cloudflare R2
+
+Supabase Storage
+
+Firebase Storage
+
+====================================================
+
+AI PROVIDER DETECTION
+
+Detect
+
+OpenAI
+
+Gemini
+
+Claude
+
+Groq
+
+OpenRouter
+
+Ollama
+
+DeepSeek
+
+====================================================
+
+ENVIRONMENT VARIABLE ANALYZER
+
+Extract
+
+Required variables
+
+Optional variables
+
+Missing variables
+
+Duplicate variables
+
+Unused variables
+
+Generate .env.example automatically.
+
+====================================================
+
+BUILD ANALYZER
+
+Detect
+
+Build command
+
+Start command
+
+Dev command
+
+Install command
+
+Package Manager
+
+Node Version
+
+====================================================
+
+DEPENDENCY ANALYZER
+
+Generate
+
+Dependency Graph
+
+Production Dependencies
+
+Development Dependencies
+
+Unused Dependencies
+
+Outdated Dependencies
+
+Missing Dependencies
+
+====================================================
+
+MONOREPO DETECTION
+
+Detect
+
+Workspace
+
+Packages
+
+Applications
+
+Shared Libraries
+
+====================================================
+
+PROJECT HEALTH
+
+Calculate
+
+Architecture Score
+
+Code Structure Score
+
+Dependency Score
+
+Security Score
+
+Deployment Readiness
+
+Overall Health Score
+
+====================================================
+
+PROJECT INTELLIGENCE REPORT
+
+Generate a detailed report.
+
+Include
+
+Project Name
+
+Project Type
+
+Framework
+
+Frontend
+
+Backend
+
+Language
+
+Database
+
+ORM
+
+Authentication
+
+Storage
+
+AI Provider
+
+Package Manager
+
+Monorepo
+
+Workspace
+
+Dependencies
+
+Node Version
+
+Build Commands
+
+Environment Variables
+
+Health Score
+
+Deployment Readiness
+
+Potential Issues
+
+Recommendations
+
+====================================================
+
+UI
+
+Create a beautiful Intelligence Dashboard.
+
+Display
+
+Project Summary
+
+Architecture Diagram
+
+Technology Stack
+
+Folder Tree
+
+Dependency Graph
+
+Health Score
+
+Readiness Score
+
+Issues
+
+Recommendations
+
+====================================================
+
+PERFORMANCE
+
+Use background workers.
+
+Scanning should not block the UI.
+
+Large projects must be supported.
+
+====================================================
+
+IMPORTANT
+
+DO NOT IMPLEMENT
+
+Deployment
+
+GitHub
+
+Hosting
+
+Cloud Providers
+
+AI Chat
+
+Smart Questions
+
+Monitoring
+
+Analytics
+
+Only build the Project Intelligence Engine.
+
+====================================================
+
+FINAL VALIDATION
+
+Before finishing
+
+Verify
+
+✓ Existing functionality still works
+
+✓ Project uploads work
+
+✓ ZIP extraction works
+
+✓ Project Scanner works
+
+✓ Framework Detection works
+
+✓ Intelligence Report generates correctly
+
+✓ No TypeScript errors
+
+✓ No build errors
+
+✓ No lint errors
+
+The output must be enterprise-grade and extensible for Mission 4.
