@@ -8,6 +8,7 @@ import { riskAnalyzer } from "./risk-analyzer";
 import { costEstimator } from "./cost-estimator";
 import { envVarAnalyzer } from "./env-var-analyzer";
 import { planExporter } from "./plan-exporter";
+import { planGenerator } from "./plan-generator";
 import { deploymentPlanRepository } from "./deployment-plan-repository";
 import {
   DeploymentPlan,
@@ -15,6 +16,7 @@ import {
   ProjectSummary,
   ReadinessStatus,
   AnswerMap,
+  StructuredDeploymentPlan,
 } from "./types";
 import { AIContext } from "../ai-engine/types";
 
@@ -95,6 +97,22 @@ export class DeploymentPlanService {
 
   async getHistory(projectId: string): Promise<DeploymentPlanHistoryItem[]> {
     return deploymentPlanRepository.getHistory(projectId);
+  }
+
+  // ─── M-012A.1 Structured Plan ────────────────────────────────────────────────
+
+  async generateStructured(projectId: string): Promise<StructuredDeploymentPlan> {
+    logger.info({ projectId }, "Generating structured deployment plan (M-012A.1)");
+
+    const ctx = await this.getAIContext(projectId);
+    const answers = await this.getAnswers(projectId);
+    const readinessScore = await this.getReadinessScore(projectId);
+    const missingEnvVars = await this.getMissingEnvVars(projectId, ctx);
+
+    const plan = planGenerator.generate(projectId, ctx, answers, readinessScore, missingEnvVars);
+
+    logger.info({ projectId, planId: plan.id, confidence: plan.confidence }, "Structured deployment plan generated");
+    return plan;
   }
 
   // ─── Export ───────────────────────────────────────────────────────────────────
@@ -221,6 +239,23 @@ export class DeploymentPlanService {
       readinessScore,
       readinessStatus,
     };
+  }
+
+  private async getMissingEnvVars(projectId: string, ctx: AIContext): Promise<string[]> {
+    try {
+      const result = await deploymentReadinessService.analyze(projectId);
+      // Questions whose category is "env_vars" or that are unanswered signal missing vars
+      const missing = (result.questions ?? [])
+        .filter((q) => !q.answered && q.category === "env_vars")
+        .map((q) => q.question ?? "")
+        .filter(Boolean);
+      if (missing.length > 0) return missing;
+      // Fall back to committed-secrets flag from context
+      if (ctx.environment?.committedSecrets) return ["Secrets detected in repository"];
+      return [];
+    } catch {
+      return [];
+    }
   }
 
   private computeConfidence(readinessScore: number, recommendations: { confidenceScore: number }[]): number {
