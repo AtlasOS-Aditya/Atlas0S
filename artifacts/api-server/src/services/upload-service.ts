@@ -4,7 +4,7 @@
  * Emits ProjectUploaded and ZipExtracted events via the event bus.
  */
 import path from "node:path";
-import AdmZip from "adm-zip";
+import yauzl from "yauzl";
 import { v4 as uuidv4 } from "uuid";
 import { projectRepository } from "../repositories/project-repository";
 import { projectFilesRepository } from "../repositories/project-files-repository";
@@ -83,6 +83,24 @@ export function buildFileTree(files: {
   return root;
 }
 
+/** Parse a ZIP buffer using yauzl's iterative (non-recursive) parser. */
+function parseZipEntries(buffer: Buffer): Promise<yauzl.Entry[]> {
+  return new Promise((resolve, reject) => {
+    yauzl.fromBuffer(buffer, { lazyEntries: true }, (err, zipfile) => {
+      if (err) return reject(err);
+      if (!zipfile) return reject(new Error("Failed to open ZIP"));
+      const entries: yauzl.Entry[] = [];
+      zipfile.readEntry();
+      zipfile.on("entry", (entry: yauzl.Entry) => {
+        entries.push(entry);
+        zipfile.readEntry();
+      });
+      zipfile.on("end", () => resolve(entries));
+      zipfile.on("error", reject);
+    });
+  });
+}
+
 export class UploadService {
   async processZipUpload(
     projectId: string,
@@ -109,8 +127,8 @@ export class UploadService {
     let totalSize = 0;
 
     try {
-      const zip = new AdmZip(file.buffer);
-      const entries = zip.getEntries();
+      // yauzl iterates entries without recursion — safe for large archives
+      const entries = await parseZipEntries(file.buffer);
       const storage = getStorage();
 
       // Persist ZIP to storage
@@ -118,7 +136,8 @@ export class UploadService {
       await storage.upload(zipKey, file.buffer);
 
       for (const entry of entries) {
-        const entryName = entry.entryName.replace(/\\/g, "/");
+        // yauzl uses entry.fileName (forward-slashes on all platforms)
+        const entryName = entry.fileName.replace(/\\/g, "/");
         if (
           entryName.startsWith("__MACOSX/") ||
           entryName.includes(".DS_Store")
@@ -126,13 +145,13 @@ export class UploadService {
           continue;
         }
 
-        const isDirectory = entry.isDirectory;
-        const sizeBytes = isDirectory ? 0 : entry.header.size;
-        const ext = isDirectory ? null : getExtension(entry.name);
-        const depth = entryName.split("/").filter(Boolean).length;
-        const cleanPath = entryName.endsWith("/")
-          ? entryName.slice(0, -1)
-          : entryName;
+        // yauzl signals directories with a trailing slash
+        const isDirectory = entryName.endsWith("/");
+        const sizeBytes = isDirectory ? 0 : entry.uncompressedSize;
+        const cleanPath = isDirectory ? entryName.slice(0, -1) : entryName;
+        const baseName = cleanPath.split("/").pop() ?? cleanPath;
+        const ext = isDirectory ? null : getExtension(baseName);
+        const depth = cleanPath.split("/").filter(Boolean).length;
 
         if (isDirectory) {
           folderCount++;
@@ -145,7 +164,7 @@ export class UploadService {
           id: uuidv4(),
           projectId,
           uploadId,
-          name: entry.name,
+          name: baseName,
           path: cleanPath,
           isDirectory,
           extension: ext,
