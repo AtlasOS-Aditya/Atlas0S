@@ -1,0 +1,219 @@
+🚨 ARCHITECTURE REFINEMENT SPRINT (SPRINT 1.5)
+
+IMPORTANT
+
+This is an EXISTING production application.
+
+DO NOT rewrite the application.
+
+DO NOT change any working functionality.
+
+DO NOT redesign the UI.
+
+DO NOT refactor files unnecessarily.
+
+Your objective is ONLY to improve the internal architecture so future AI, deployment and cloud features can be added without breaking the application.
+
+====================================================
+
+OBJECTIVES
+
+Review the entire codebase.
+
+Identify architectural weaknesses.
+
+Improve architecture while preserving all existing functionality.
+
+====================================================
+
+PLUGIN SYSTEM
+
+Implement a true plugin architecture.
+
+Create:
+
+Plugin Interface
+
+Plugin Registry
+
+Plugin Loader
+
+Plugin Context
+
+Plugin Metadata
+
+Plugin Discovery
+
+Dependency Injection support
+
+Plugin Lifecycle
+
+Register()
+
+Initialize()
+
+Dispose()
+
+Health()
+
+Version()
+
+Every future provider must use this system.
+
+====================================================
+
+EVENT SYSTEM
+
+Implement an application Event Bus.
+
+Create strongly typed events.
+
+Examples
+
+ProjectCreated
+
+ProjectUploaded
+
+ZipExtracted
+
+ProjectDeleted
+
+PluginRegistered
+
+PluginLoaded
+
+Future events must be able to subscribe without modifying existing code.
+
+====================================================
+
+ENGINE ARCHITECTURE
+
+Create empty engines only.
+
+Do NOT implement business logic.
+
+Project Engine
+
+Analysis Engine
+
+Deployment Engine
+
+AI Engine
+
+Cloud Engine
+
+Monitoring Engine
+
+Authentication Engine
+
+Storage Engine
+
+Framework Engine
+
+Environment Engine
+
+Each engine must expose interfaces only.
+
+====================================================
+
+DEPENDENCY INJECTION
+
+Introduce dependency injection.
+
+Avoid direct class coupling.
+
+Core platform must not depend on concrete implementations.
+
+====================================================
+
+REMOVE TIGHT COUPLING
+
+Identify tightly coupled modules.
+
+Refactor only where necessary.
+
+Preserve functionality.
+
+====================================================
+
+DATABASE
+
+Continue using Drizzle ORM.
+
+Do NOT migrate to Prisma.
+
+Design repositories so multiple database providers can be added later.
+
+====================================================
+
+CODE QUALITY
+
+Improve
+
+Folder structure
+
+Naming
+
+Interfaces
+
+Logging
+
+Error handling
+
+Dependency boundaries
+
+Without changing application behavior.
+
+====================================================
+
+DOCUMENTATION
+
+Generate
+
+Architecture.md
+
+FolderStructure.md
+
+PluginSystem.md
+
+EngineArchitecture.md
+
+====================================================
+
+IMPORTANT
+
+Do NOT add
+
+AI
+
+Framework Detection
+
+Deployment
+
+GitHub
+
+Cloud Providers
+
+Analysis
+
+Monitoring
+
+Authentication
+
+Only prepare the architecture.
+
+====================================================
+
+Before finishing
+
+Verify
+
+Project builds
+
+TypeScript passes
+
+No lint errors
+
+Existing functionality still works
+
+Architecture is ready for Sprint 2.

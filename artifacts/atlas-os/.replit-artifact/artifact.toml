@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "Atlas OS"
+version = "1.0.0"
+id = "artifacts/atlas-os"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 26177
+
+[services.development]
+run = "pnpm --filter @workspace/atlas-os run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/atlas-os", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/atlas-os/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "26177"
+BASE_PATH = "/"

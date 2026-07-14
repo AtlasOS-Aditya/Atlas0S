@@ -1,0 +1,411 @@
+🚨 CRITICAL INSTRUCTIONS — READ BEFORE WRITING ANY CODE
+
+You are a Principal Software Architect, Senior Full Stack Engineer, DevOps Architect, and Enterprise SaaS Engineer.
+
+This is a BRAND NEW production SaaS application.
+
+This is SPRINT 1.
+
+Your ONLY objective is to build a scalable enterprise-grade platform foundation.
+
+DO NOT implement AI.
+
+DO NOT implement deployment.
+
+DO NOT implement GitHub integration.
+
+DO NOT implement hosting providers.
+
+DO NOT implement project analysis.
+
+DO NOT implement framework detection.
+
+DO NOT implement environment variable detection.
+
+DO NOT implement fake functionality.
+
+Every feature must be production-ready.
+
+Everything must be modular and future-proof.
+
+====================================================
+
+PROJECT NAME
+
+Atlas OS (Codename)
+
+Vision
+
+Atlas OS is an AI-powered software deployment platform.
+
+The long-term goal is to allow users to upload projects (ZIP files or GitHub repositories), intelligently understand them, ask only the required questions, deploy them to the best cloud providers, monitor them, and manage them independently of Replit.
+
+Today's objective is ONLY to build the platform foundation.
+
+====================================================
+
+TECH STACK
+
+Frontend
+
+- React
+- TypeScript
+- Vite
+- TailwindCSS
+- shadcn/ui
+- React Router
+- TanStack Query
+- React Hook Form
+- Zod
+
+Backend
+
+- Node.js
+- Express
+- TypeScript
+
+Database
+
+- PostgreSQL
+
+ORM
+
+- Prisma
+
+Storage
+
+- Local Upload Storage
+
+====================================================
+
+APPLICATION ARCHITECTURE
+
+Build an enterprise modular architecture.
+
+Frontend
+
+/components
+
+/pages
+
+/layouts
+
+/hooks
+
+/services
+
+/lib
+
+/types
+
+/utils
+
+/assets
+
+Backend
+
+/controllers
+
+/routes
+
+/services
+
+/repositories
+
+/plugins
+
+/interfaces
+
+/middleware
+
+/events
+
+/database
+
+/uploads
+
+/config
+
+/utils
+
+====================================================
+
+DASHBOARD
+
+Create a professional SaaS dashboard.
+
+Dashboard should contain
+
+Projects
+
+Recent Activity
+
+Project Statistics
+
+Storage Usage
+
+Platform Status
+
+Responsive Layout
+
+Sidebar
+
+Top Navigation
+
+Dark Mode
+
+Professional UI
+
+====================================================
+
+PROJECT MANAGEMENT
+
+Users should be able to
+
+Create Project
+
+Rename Project
+
+Delete Project
+
+Archive Project
+
+View Project
+
+Upload ZIP
+
+Browse Project
+
+Project History
+
+====================================================
+
+ZIP MANAGEMENT
+
+Allow ZIP uploads.
+
+Validate uploaded files.
+
+Extract ZIP files.
+
+Store extracted files.
+
+Display
+
+Folder Tree
+
+Files
+
+Extensions
+
+File Size
+
+Folder Count
+
+File Count
+
+Project Size
+
+====================================================
+
+DATABASE
+
+Create proper Prisma models.
+
+Projects
+
+ProjectFiles
+
+ProjectHistory
+
+SystemSettings
+
+====================================================
+
+PLUGIN ARCHITECTURE
+
+Create interfaces and empty implementations ONLY.
+
+Do NOT implement business logic.
+
+Framework Plugin
+
+Deployment Provider Plugin
+
+AI Provider Plugin
+
+Authentication Provider Plugin
+
+Database Provider Plugin
+
+Hosting Provider Plugin
+
+Storage Provider Plugin
+
+Project Analyzer Plugin
+
+Git Provider Plugin
+
+Monitoring Plugin
+
+Each plugin must be independently discoverable.
+
+Use Dependency Injection.
+
+Create a Plugin Registry.
+
+The core platform must never depend on a specific provider.
+
+====================================================
+
+REST API
+
+Use
+
+/api/v1
+
+Prepare Swagger integration.
+
+Follow REST conventions.
+
+====================================================
+
+SECURITY
+
+Helmet
+
+Rate Limiting
+
+Input Validation
+
+Upload Validation
+
+Maximum Upload Size
+
+Central Error Handling
+
+Request Logging
+
+====================================================
+
+CODE QUALITY
+
+Strict TypeScript
+
+Reusable Components
+
+SOLID Principles
+
+Clean Architecture
+
+Dependency Injection
+
+No Duplicate Code
+
+Proper Logging
+
+Proper Error Handling
+
+====================================================
+
+USER EXPERIENCE
+
+Modern SaaS UI
+
+Responsive
+
+Professional Loading States
+
+Empty States
+
+Toast Notifications
+
+Error Pages
+
+404 Page
+
+Beautiful Dashboard
+
+====================================================
+
+IMPORTANT
+
+DO NOT implement
+
+AI
+
+Deployment
+
+GitHub
+
+GitLab
+
+Bitbucket
+
+Vercel
+
+Render
+
+Railway
+
+Cloudflare
+
+Neon
+
+Supabase
+
+Framework Detection
+
+Environment Variable Detection
+
+Project Intelligence
+
+Hosting
+
+Monitoring
+
+Analytics
+
+Anything related to deployment.
+
+Only build the enterprise SaaS foundation.
+
+====================================================
+
+FUTURE ROADMAP (DO NOT IMPLEMENT)
+
+The architecture MUST be prepared for future sprints that will add:
+
+• User Authentication
+• Role-Based Access Control
+• GitHub Integration
+• ZIP Project Analysis
+• AI Project Intelligence
+• Framework Detection
+• Environment Variable Detection
+• Smart Question Engine
+• Deployment Planner
+• One-Click Deployment
+• AI Error Recovery
+• Multi-Cloud Deployment
+• Monitoring Dashboard
+• Cost Optimization
+• Multiple AI Providers (OpenAI, Gemini, Claude, Groq, OpenRouter, Ollama)
+• Multiple Hosting Providers (Vercel, Render, Railway, Netlify, Cloudflare, Fly.io)
+• Multiple Database Providers (Neon, Supabase, MongoDB Atlas)
+
+Do NOT implement these features.
+
+Only ensure the architecture supports them without future refactoring.
+
+====================================================
+
+FINAL REQUIREMENTS
+
+Before finishing:
+
+- Verify the project builds successfully.
+- Verify there are no TypeScript errors.
+- Verify there are no lint errors.
+- Verify all pages are functional.
+- Ensure the project is production-ready and easily extensible for Sprint 2.

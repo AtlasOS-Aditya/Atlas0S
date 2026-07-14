@@ -1,12 +1,13 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { pluginLoader } from "./plugins/loader/plugin-loader";
+import { localStoragePlugin } from "./plugins/implementations/local-storage-plugin";
+import { eventBus } from "./core/events/event-bus";
 
 const rawPort = process.env["PORT"];
 
 if (!rawPort) {
-  throw new Error(
-    "PORT environment variable is required but was not provided.",
-  );
+  throw new Error("PORT environment variable is required but was not provided.");
 }
 
 const port = Number(rawPort);
@@ -15,11 +16,51 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-app.listen(port, (err) => {
+// ─── Register plugins ─────────────────────────────────────────────────────────
+// All plugins are registered here. Sprint 2+ adds more concrete providers.
+
+pluginLoader.register("storage", localStoragePlugin);
+
+// ─── Start server ─────────────────────────────────────────────────────────────
+
+const server = app.listen(port, async (err?: Error) => {
   if (err) {
     logger.error({ err }, "Error listening on port");
     process.exit(1);
   }
 
+  // Initialize all registered plugins after the server is bound
+  await pluginLoader.initializeAll();
+
   logger.info({ port }, "Server listening");
+
+  eventBus.publish({
+    type: "SystemStarted",
+    timestamp: new Date(),
+    port,
+  });
 });
+
+// ─── Graceful shutdown ────────────────────────────────────────────────────────
+
+async function shutdown(signal: string): Promise<void> {
+  logger.info({ signal }, "Shutdown signal received");
+
+  eventBus.publish({
+    type: "SystemShuttingDown",
+    timestamp: new Date(),
+  });
+
+  await pluginLoader.disposeAll();
+
+  server.close(() => {
+    logger.info("HTTP server closed");
+    process.exit(0);
+  });
+
+  // Force exit after 10s if connections don't drain
+  setTimeout(() => process.exit(1), 10_000).unref();
+}
+
+process.once("SIGTERM", () => shutdown("SIGTERM"));
+process.once("SIGINT", () => shutdown("SIGINT"));
