@@ -142,6 +142,29 @@ export interface DeploymentRequestedEvent extends AtlasEvent {
   readonly requestedBy?: string;
 }
 
+// ─── Analysis Events ──────────────────────────────────────────────────────────
+
+export interface AnalysisStartedEvent extends AtlasEvent {
+  readonly type: "AnalysisStarted";
+  readonly projectId: string;
+  readonly analysisId: string;
+}
+
+export interface AnalysisCompletedEvent extends AtlasEvent {
+  readonly type: "AnalysisCompleted";
+  readonly projectId: string;
+  readonly analysisId: string;
+  readonly durationMs: number;
+  readonly healthScore: number;
+}
+
+export interface AnalysisFailedEvent extends AtlasEvent {
+  readonly type: "AnalysisFailed";
+  readonly projectId: string;
+  readonly analysisId: string;
+  readonly error: string;
+}
+
 // ─── System Events ────────────────────────────────────────────────────────────
 
 export interface SystemStartedEvent extends AtlasEvent {
@@ -170,6 +193,9 @@ export type AtlasEventMap = {
   PluginFailed: PluginFailedEvent;
   PluginError: PluginErrorEvent;
   AnalysisRequested: AnalysisRequestedEvent;
+  AnalysisStarted: AnalysisStartedEvent;
+  AnalysisCompleted: AnalysisCompletedEvent;
+  AnalysisFailed: AnalysisFailedEvent;
   DeploymentRequested: DeploymentRequestedEvent;
   SystemStarted: SystemStartedEvent;
   SystemShuttingDown: SystemShuttingDownEvent;

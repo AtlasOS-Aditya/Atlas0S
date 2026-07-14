@@ -1,3 +1,4 @@
 - [Codegen barrel fix](codegen-barrel.md) — delete lib/api-zod/src/index.ts before codegen or orval appends stale exports
 - [Atlas OS architecture](atlas-os-arch.md) — Sprint 1 stack decisions, plugin registry pattern, import rules
 - [Atlas OS Mission 2 infrastructure](atlas-os-mission2.md) — all new subsystems added in Mission 2 and their entry points
+- [Atlas OS Mission 3 intelligence](atlas-os-mission3.md) — intelligence engine architecture, DB migration steps, async pattern, no-codegen frontend hook

@@ -5,6 +5,7 @@ import { localStoragePlugin } from "./plugins/implementations/local-storage-plug
 import { eventBus } from "./core/events/event-bus";
 import { healthRegistry } from "./core/health/health-registry";
 import { ProcessLivenessCheck, MemoryHealthCheck } from "./core/health/health-check";
+import { intelligenceService } from "./intelligence/intelligence-service";
 
 const rawPort = process.env["PORT"];
 
@@ -27,6 +28,17 @@ healthRegistry.register(new MemoryHealthCheck(512));
 // All plugins are registered here. Sprint 2+ adds more concrete providers.
 
 pluginLoader.register("storage", localStoragePlugin);
+
+// ─── Auto-trigger intelligence analysis on ZIP extraction ─────────────────────
+
+eventBus.subscribe("ZipExtracted", async (event) => {
+  try {
+    logger.info({ projectId: event.projectId }, "Auto-triggering intelligence analysis after ZIP extraction");
+    await intelligenceService.triggerAnalysis(event.projectId);
+  } catch (err) {
+    logger.error({ err, projectId: event.projectId }, "Failed to auto-trigger intelligence analysis");
+  }
+});
 
 // ─── Start server ─────────────────────────────────────────────────────────────
 
