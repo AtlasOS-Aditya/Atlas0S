@@ -3,6 +3,16 @@ name: Atlas OS Mission 12A.1 — Deployment Plan Generator (Backend)
 description: New StructuredDeploymentPlan domain model, generator, service method, and route added to existing deployment-planner module.
 ---
 
+## LB-001 — Smart Deployment Target Selector
+- **New file**: `deployment-engine/deployment-target-selector.ts` — pure deterministic rule engine, no DB/API calls
+- **Class**: `DeploymentTargetSelector` with `select(payload) → DeploymentTargetResult` and `getVercelFrameworkSlug(name) → string | undefined`
+- **Types added to `types.ts`**: `TargetDecision` (provider, reason, confidence, serviceType?, frameworkSlug?), `DeploymentTargetResult` (frontend|backend|database|selectionSummary)
+- **Integration point**: orchestrator calls selector after payload extraction, before STEP 2; uses `targetResult.frontend.frameworkSlug` for Vercel (fixes Blocker #2 — was passing display name "Next.js" not slug "nextjs"), `targetResult.backend.serviceType` for Render (fixes Blocker #4 — was always "web_service")
+- **Render deployer**: `serviceType?: "web_service" | "static_site"` + `outputDirectory?` added; `static_site` uses `serviceDetails: { buildCommand, outputDir, pullRequestPreviewsEnabled }`
+- **Sentinel handling**: `signal()` helper in selector — "UNKNOWN", "DETECTED", "N/A", "" all treated as absent (same convention as orchestrator's `isSentinel()`)
+- **Test coverage**: 43 tests in `deployment-target-selector.test.ts`, vitest added to api-server devDeps; `pnpm test` added to scripts
+- **Provider rules summary**: Next.js/Remix/Nuxt/SvelteKit → Vercel; Gatsby/Astro → Netlify; React/Vue/Angular/Vite/Svelte → Vercel; Node.js/Python/Deno → Render; Go/Rust → Railway; PostgreSQL/Neon → Neon; MySQL → PlanetScale; MongoDB → Atlas; Redis → Upstash; SQLite → none; ORM signals → low-confidence fallback
+
 ## Sprint Task 2 — Provider Payload Consumption
 - **3 files only** — `vercel-deployer.ts`, `render-deployer.ts`, `deployment-orchestrator.ts`
 - **Sentinel filter**: `isSentinel()` helper in orchestrator rejects `"UNKNOWN"`, `"DETECTED"`, `"N/A"` before passing to providers; both deployers only receive real values

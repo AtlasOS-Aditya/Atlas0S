@@ -25,6 +25,7 @@ import { db } from "@workspace/db";
 import { credentials } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 import type { DeploymentRunStatus, ProviderDeployResult, DeploymentPayloadInput } from "./types";
+import { deploymentTargetSelector } from "./deployment-target-selector";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -186,7 +187,6 @@ export class DeploymentOrchestrator {
 
     const payloadFrontendBuildCmd  = resolved(payload?.frontend.buildCommand);
     const payloadFrontendOutputDir = resolved(payload?.frontend.outputDirectory);
-    const payloadFrontendFramework = resolved(payload?.frontend.framework);
     const payloadBackendStartCmd   = resolved(payload?.backend.startCommand);
 
     // Only pass env vars whose values are actual strings (not sentinels).
@@ -198,6 +198,45 @@ export class DeploymentOrchestrator {
           return Object.keys(filtered).length > 0 ? filtered : undefined;
         })()
       : undefined;
+
+    // ── Select deployment targets ─────────────────────────────────────────────
+    // Deterministic rule engine — maps payload metadata to concrete provider
+    // decisions. Pure function; no API calls, no DB access.
+    const targetResult = payload ? deploymentTargetSelector.select(payload) : null;
+
+    if (targetResult) {
+      await log(runId, "validate", "info",
+        `Target selection: ${targetResult.selectionSummary}`,
+      );
+      if (targetResult.frontend) {
+        await log(runId, "validate", "info",
+          `Frontend → ${targetResult.frontend.provider} [${targetResult.frontend.confidence}]: ${targetResult.frontend.reason}`,
+        );
+      }
+      if (targetResult.backend) {
+        await log(runId, "validate", "info",
+          `Backend → ${targetResult.backend.provider} [${targetResult.backend.confidence}]: ${targetResult.backend.reason}`,
+        );
+      }
+      if (targetResult.database) {
+        await log(runId, "validate", "info",
+          `Database → ${targetResult.database.provider} [${targetResult.database.confidence}]: ${targetResult.database.reason}`,
+        );
+      }
+    }
+
+    // Vercel framework slug — maps display name (e.g. "Next.js") to the Vercel
+    // API slug (e.g. "nextjs"). Fixes Sprint T3 Blocker #2: previously the raw
+    // display name was forwarded, which is not a valid Vercel framework identifier.
+    const vercelFrameworkSlug: string | null =
+      targetResult?.frontend?.frameworkSlug
+        ?? (payload?.frontend.framework
+            ? (deploymentTargetSelector.getVercelFrameworkSlug(payload.frontend.framework) ?? null)
+            : null);
+
+    // Render service type from selector: "web_service" (default) or "static_site".
+    // Fixes Sprint T3 Blocker #4: previously always "web_service" regardless of stack.
+    const renderServiceType = (targetResult?.backend?.serviceType ?? "web_service") as "web_service" | "static_site";
 
     // ── STEP 2: Deploy Frontend (Vercel) ─────────────────────────────────────
 
@@ -217,7 +256,9 @@ export class DeploymentOrchestrator {
           repoOwner: repoOwner ?? "unknown",
           repoName: repoName ?? projectName,
           branch,
-          framework: payloadFrontendFramework,
+          // Use the API slug (e.g. "nextjs") instead of the display name
+          // (e.g. "Next.js"). null = let Vercel auto-detect from the repo.
+          framework: vercelFrameworkSlug,
           buildCommand: payloadFrontendBuildCmd,
           outputDirectory: payloadFrontendOutputDir,
           envVars: payloadEnvVars,
@@ -258,7 +299,10 @@ export class DeploymentOrchestrator {
           repoUrl: repoUrl ?? `https://github.com/${repoOwner ?? "unknown"}/${repoName ?? projectName}`,
           branch,
           startCommand: payloadBackendStartCmd,
+          outputDirectory: payloadFrontendOutputDir,
           envVars: payloadEnvVars,
+          // Selector-determined service type: "web_service" (default) or "static_site"
+          serviceType: renderServiceType,
         });
       } catch (err: unknown) {
         renderResult = {
