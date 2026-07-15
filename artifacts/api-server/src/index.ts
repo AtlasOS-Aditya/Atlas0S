@@ -1,5 +1,6 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { validateStartupEnv, EnvValidationError } from "./lib/startup-env";
 import { pluginLoader } from "./plugins/loader/plugin-loader";
 import { localStoragePlugin } from "./plugins/implementations/local-storage-plugin";
 import { eventBus } from "./core/events/event-bus";
@@ -21,6 +22,25 @@ const port = Number(rawPort);
 
 if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
+}
+
+// ─── Validate required environment variables ──────────────────────────────────
+// Must run before any module that reads SESSION_SECRET (credential vault) or
+// DATABASE_URL (Drizzle). Exits with a clear human-readable message on failure
+// so operators know exactly what to fix before restarting the process.
+
+try {
+  validateStartupEnv();
+} catch (err) {
+  if (err instanceof EnvValidationError) {
+    console.error("[FATAL] Atlas OS cannot start — invalid configuration:");
+    for (const failure of err.failures) {
+      console.error(`  • ${failure}`);
+    }
+  } else {
+    console.error("[FATAL] Unexpected error during startup validation:", err);
+  }
+  process.exit(1);
 }
 
 // ─── Register health checks ───────────────────────────────────────────────────
