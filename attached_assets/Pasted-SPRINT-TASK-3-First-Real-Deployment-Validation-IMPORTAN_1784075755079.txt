@@ -1,0 +1,159 @@
+SPRINT TASK 3 — First Real Deployment Validation
+
+IMPORTANT
+
+DO NOT WRITE NEW FEATURES.
+
+DO NOT REDESIGN ANYTHING.
+
+DO NOT CREATE NEW SERVICES.
+
+DO NOT CREATE NEW COMPONENTS.
+
+DO NOT REFACTOR.
+
+Your ONLY objective is to verify that the existing Atlas deployment pipeline is capable of deploying a real project.
+
+====================================================
+
+FIRST TASK
+
+Inspect the complete deployment flow.
+
+Trace the execution path from:
+
+DeploymentPayload
+
+↓
+
+Deployment Service
+
+↓
+
+Deployment Orchestrator
+
+↓
+
+Credential Vault
+
+↓
+
+Repository Connector
+
+↓
+
+Vercel Deployer
+
+↓
+
+Render Deployer
+
+↓
+
+Deployment Logs
+
+↓
+
+Deployment Status
+
+====================================================
+
+Produce a Deployment Readiness Checklist.
+
+Verify each step.
+
+====================================================
+
+For every step report:
+
+PASS
+
+FAIL
+
+NOT CONFIGURED
+
+NOT TESTED
+
+====================================================
+
+Verify:
+
+□ Deployment Payload reaches orchestrator
+
+□ Credentials retrieved correctly
+
+□ Repository retrieved correctly
+
+□ Vercel token validation
+
+□ Render token validation
+
+□ Neon connection
+
+□ Vercel deployment request
+
+□ Render deployment request
+
+□ Environment variable injection
+
+□ Build command injection
+
+□ Start command injection
+
+□ Deployment status updates
+
+□ Deployment logs
+
+□ Retry support
+
+□ Live URL capture
+
+====================================================
+
+Identify every blocker preventing a successful deployment.
+
+Rank blockers:
+
+Critical
+
+High
+
+Medium
+
+Low
+
+====================================================
+
+For every blocker provide:
+
+Root cause
+
+Files involved
+
+Estimated fix size
+
+Expected implementation time
+
+====================================================
+
+Finally answer:
+
+If we attempted to deploy a React + Vite application today,
+
+would deployment succeed?
+
+YES
+
+NO
+
+PARTIALLY
+
+Explain why.
+
+====================================================
+
+Return ONLY the report.
+
+DO NOT MODIFY ANY FILES.
+
+DO NOT WRITE CODE.
