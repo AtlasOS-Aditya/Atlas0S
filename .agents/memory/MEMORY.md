@@ -12,3 +12,4 @@
 - [Atlas OS Mission 11 one-click deployment](atlas-os-mission11.md) — async Vercel/Render/Neon pipeline, fire-and-forget orchestrator, polling frontend, /deploy page
 - [Atlas OS QA Mission Results](atlas-os-qa-mission.md) — 5 bugs fixed: export placeholder, error format, /system page, buttonVariants, project-detail TS errors
 - [Atlas OS Mission 12A.1 deployment plan generator](atlas-os-mission12a.md) — StructuredDeploymentPlan domain model, plan-generator.ts, generateStructured() service method, POST /structured route
+- [Atlas OS LB-003 Real Neon Connection URI](atlas-os-mission-lb003.md) — list-or-create, real URI endpoint, exact-name compare (not normalizeName on stored names), orchestrator gate, retry() fix

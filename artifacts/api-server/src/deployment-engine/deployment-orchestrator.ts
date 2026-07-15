@@ -326,32 +326,59 @@ export class DeploymentOrchestrator {
     }
 
     // ── STEP 4: Connect Database (Neon) ──────────────────────────────────────
+    //
+    // dbDecision is:
+    //   undefined  → no payload was sent; proceed (preserve pre-payload behaviour)
+    //   null       → payload present, selector found no database layer → skip
+    //   TargetDecision with provider !== "Neon" → different DB (MongoDB, MySQL…) → skip
+    //   TargetDecision with provider === "Neon"  → proceed
 
     if (neonCred) {
-      await setStatus(runId, "connecting_database");
-      await log(runId, "database", "info", "Connecting to Neon database...", "Neon");
+      const dbDecision = targetResult?.database;
 
-      let neonResult: ProviderDeployResult;
-      try {
-        neonResult = await neonConnector.connect({ token: neonCred.decrypted });
-      } catch (err: unknown) {
-        neonResult = {
-          success: false,
-          message: `Unexpected error: ${err instanceof Error ? err.message : String(err)}`,
-          logs: [],
-        };
-      }
-
-      for (const entry of neonResult.logs) {
-        await log(runId, "database", entry.level, entry.message, "Neon");
-      }
-
-      if (neonResult.success) {
-        databaseUrl = neonResult.url;
-        await setStatus(runId, "connecting_database", { databaseUrl, databaseProvider: "Neon" });
-        await log(runId, "database", "success", `Database connected: ${databaseUrl}`, "Neon");
+      if (dbDecision === null) {
+        // Payload was present but no database layer was detected for this project.
+        await log(runId, "database", "info",
+          "No database layer detected for this project — skipping Neon step",
+        );
+      } else if (dbDecision !== undefined && dbDecision.provider !== "Neon") {
+        // A non-Neon database was selected (e.g. MongoDB Atlas, PlanetScale, SQLite).
+        // Automatic provisioning for this provider is not yet supported.
+        await log(runId, "database", "info",
+          `Database provider "${dbDecision.provider}" is not yet supported for automatic provisioning — skipping Neon step`,
+        );
       } else {
-        await log(runId, "database", "warning", "Database connection failed", "Neon");
+        // Proceed: either no payload context (dbDecision === undefined) or provider is Neon.
+        await setStatus(runId, "connecting_database");
+        await log(runId, "database", "info", "Connecting to Neon database...", "Neon");
+
+        let neonResult: ProviderDeployResult;
+        try {
+          neonResult = await neonConnector.connect({
+            token: neonCred.decrypted,
+            // Pass the Atlas project name so the connector can find or create
+            // a matching Neon project (e.g. "atlas-my-project").
+            projectName,
+          });
+        } catch (err: unknown) {
+          neonResult = {
+            success: false,
+            message: `Unexpected error: ${err instanceof Error ? err.message : String(err)}`,
+            logs: [],
+          };
+        }
+
+        for (const entry of neonResult.logs) {
+          await log(runId, "database", entry.level, entry.message, "Neon");
+        }
+
+        if (neonResult.success) {
+          databaseUrl = neonResult.url;
+          await setStatus(runId, "connecting_database", { databaseUrl, databaseProvider: "Neon" });
+          await log(runId, "database", "success", "Database connected", "Neon");
+        } else {
+          await log(runId, "database", "warning", "Database connection failed", "Neon");
+        }
       }
     }
 
