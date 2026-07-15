@@ -26,6 +26,7 @@ import { credentials } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 import type { DeploymentRunStatus, ProviderDeployResult, DeploymentPayloadInput } from "./types";
 import { deploymentTargetSelector } from "./deployment-target-selector";
+import { validationMatrix } from "./validation-matrix";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -237,6 +238,50 @@ export class DeploymentOrchestrator {
     // Render service type from selector: "web_service" (default) or "static_site".
     // Fixes Sprint T3 Blocker #4: previously always "web_service" regardless of stack.
     const renderServiceType = (targetResult?.backend?.serviceType ?? "web_service") as "web_service" | "static_site";
+
+    // ── Validation Matrix (LB-005) ────────────────────────────────────────────
+    // Pure deterministic check — runs after target selection, before any
+    // provider deployer is invoked. shouldHalt aborts on FAIL-grade items.
+
+    await log(runId, "validate", "info", "Running pre-deployment validation matrix...");
+    const validationReport = validationMatrix.validate({
+      payload,
+      targetResult,
+      hasVercelCred: !!vercelCred,
+      hasRenderCred: !!renderCred,
+      hasNeonCred:   !!neonCred,
+      hasRepo:       !!(repoOwner && repoName),
+    });
+
+    for (const item of validationReport.items) {
+      const level =
+        item.severity === "PASS"    ? "success" :
+        item.severity === "WARNING" ? "warning"  : "error";
+      const badge = `[${item.severity}] ${item.code}`;
+      const detail = item.severity !== "PASS" ? ` — ${item.description}` : "";
+      await log(runId, "validate", level, `${badge}: ${item.title}${detail}`);
+    }
+
+    const matrixSummary =
+      `Validation matrix: ${validationReport.passed} passed, ` +
+      `${validationReport.warnings} warning(s), ` +
+      `${validationReport.failures} failure(s)`;
+    await log(
+      runId, "validate",
+      validationReport.failures > 0 ? "error" : "success",
+      matrixSummary,
+    );
+
+    if (validationReport.shouldHalt) {
+      const failCodes = validationReport.items
+        .filter((i) => i.severity === "FAIL")
+        .map((i) => i.code)
+        .join(", ");
+      const msg = `Deployment blocked by validation failure(s): ${failCodes}`;
+      await log(runId, "validate", "error", msg);
+      await setStatus(runId, "failed", { errorMessage: msg });
+      return;
+    }
 
     // ── STEP 2: Deploy Frontend (Vercel) ─────────────────────────────────────
 
