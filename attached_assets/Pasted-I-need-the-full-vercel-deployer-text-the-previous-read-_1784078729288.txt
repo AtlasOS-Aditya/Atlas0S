@@ -1,0 +1,122 @@
+I need the full vercel deployer text (the previous read was truncated), plus the render deployer and the STEP 2 section of the orchestrator in detail.
+
+
+4 actions
+I need the full body of the create-or-find path in the Vercel deployer and the exact STEP 2 orchestrator block.
+
+
+4 actions
+I have everything I need. Full picture assembled from vercel-deployer.ts (all 302 lines), vercel-deployer.test.ts (all 269 lines), deployment-orchestrator.ts STEP 2, and types.ts. Producing the verdict now.
+
+Atlas OS — LB-004 Scope Verification
+1. What LB-004 Originally Intended to Solve
+"Existing Vercel Project Update Flow" was scoped to handle second-and-subsequent deployments of a project that already has a Vercel counterpart. The original problem set was:
+
+Detection: Instead of blindly POSTing to create, identify when a project already exists on Vercel
+Settings reconciliation: Push updated framework slugs, build commands, and output directory to the existing project's configuration
+Env var synchronisation: Update environment variables that changed since the first deployment, not just add new ones
+Deployment trigger on existing project: Re-trigger a build on the already-linked git repository without the creation ceremony
+Metadata continuity: Return the same DeploymentMeta shape (projectId, deploymentId, deploymentUrl, deploymentStatus) for the update path
+2. Which Parts LB-002 Already Implemented
+Reading vercel-deployer.ts lines 139–174 and the test file, LB-002 implemented the complete 409 detection branch:
+
+POST /v9/projects → 409 (exists)
+  → GET  /v9/projects/{safeName}          ← fetch existing project with its ID
+  → POST /v9/projects/{id}/env (×N)       ← upsert each env var (private upsertEnvVars)
+  → POST /v13/deployments                 ← trigger re-deployment, same gitSource, no repoId
+  → return ProviderDeployResult { success:true, deploymentMeta: { projectId, deploymentId, deploymentUrl, deploymentStatus } }
+
+Tested and passing:
+
+existing project — fetches project, upserts env vars, triggers deployment (6-call sequence verified)
+existing project — no env vars means no env upsert calls (4 calls total)
+existing project — env var already set (409) is treated as non-error
+deployment trigger failure — project created, trigger fails gracefully, returns success:true (applies to both new and existing paths)
+Everything the original LB-004 brief described as the "plumbing" — detection, fetch, trigger, metadata — is done, tested, and in production.
+
+3. Exactly What Functionality Is Still Missing
+Two specific gaps remain in the existing-project path, both inside upsertEnvVars and the 409 branch.
+
+Gap A — Env vars are add-only; existing values are never updated
+The current upsertEnvVars implementation (lines 271–298):
+
+// 400/409 = already exists (Vercel behaviour varies by API version)
+if (res.ok) {
+  added++;
+} else if (res.status === 400 || res.status === 409) {
+  skipped++; // variable already set — existing value preserved
+}
+
+POST /v9/projects/{id}/env on an already-existing key returns 400 or 409. The current code skips it and preserves the old value. This is intentional (per the comment) but means:
+
+User deploys with API_KEY=v1 → first run sets it
+User updates the payload to API_KEY=v2 → second run skips it; Vercel still has v1
+Actual Vercel update API: PATCH /v9/projects/{id}/env/{envId} requires the env var's internal ID, which is returned by GET /v9/projects/{id}/env. The current code never calls this endpoint.
+Impact: Medium. Re-deployments with changed env var values silently do nothing. No error is surfaced.
+
+Gap B — Build settings (framework, buildCommand, outputDirectory) are never updated on existing projects
+In the create-path (lines 109–130), these fields are injected into the POST body:
+
+if (opts.framework)       projectBody["framework"]       = opts.framework;
+if (opts.buildCommand)    projectBody["buildCommand"]    = opts.buildCommand;
+if (opts.outputDirectory) projectBody["outputDirectory"] = opts.outputDirectory;
+
+In the 409-path (lines 142–163), after retrieving the project, none of these are applied. There is no PATCH /v9/projects/{id} call. If the payload has a build command and the existing project does not, the update run leaves the project's build settings unchanged.
+
+Impact: Low for most scenarios. Vercel auto-detects build settings from the repository for most frameworks. Only custom buildCommand and outputDirectory overrides are missed. Acceptable for MVP; matters more for monorepos and custom build pipelines.
+
+4. LB-004 Disposition
+Verdict: Reduce to a small patch. Do not close, do not implement as a separate sprint.
+
+The original rationale for LB-004 as a standalone sprint no longer exists. The structural work — detection, fetch, trigger, metadata — is done. What remains is two targeted improvements to the existing-project branch of a single method in a single file. Treating this as a full mission would introduce unnecessary overhead.
+
+Option	Assessment
+Close completely	Not recommended. Gap A (env vars never updated) is a real data-correctness defect — re-deployments silently lose env var changes.
+Reduce to a small patch ✓	Correct disposition. Two changes to vercel-deployer.ts, both bounded within the existing 409 branch. No new services, no schema changes, no orchestrator changes.
+Separate full implementation	Not warranted. The infrastructure is already there; the remaining work is 2–3 targeted API calls, not a new feature layer.
+5. Exact Files That Would Require Modification
+Only two files need to change. Nothing else in the pipeline is affected.
+
+artifacts/api-server/src/deployment-engine/vercel-deployer.ts
+Change 1 — Env var true-update in upsertEnvVars:
+
+Replace the add-only POST approach with a two-phase read-then-write pattern:
+
+Add one new GET /v9/projects/{id}/env call at the start of upsertEnvVars to retrieve existing env vars with their internal IDs
+For each payload env var: if a matching key exists in the list → PATCH /v9/projects/{id}/env/{envId} with new value; if not → POST /v9/projects/{id}/env
+Three new Vercel API shapes needed: VercelEnvVar { id, key, value, type, target[] } and the list/patch response wrappers
+Change 2 — Build settings update in the 409 branch:
+
+After the existing-project GET (line 154), add a conditional PATCH /v9/projects/{safeName} call when any of framework, buildCommand, or outputDirectory is present in opts. This is one additional fetch call, ~10 lines.
+
+artifacts/api-server/src/deployment-engine/vercel-deployer.test.ts
+New test cases required:
+
+existing project — changed env var value is PATCHed, not skipped (tests the GET-then-PATCH sequence)
+existing project — new env var added, existing env var updated in same run (mixed add/update)
+existing project — build settings are updated via PATCH when opts include buildCommand (tests the settings PATCH)
+existing project — no settings change when opts have no framework/buildCommand/outputDirectory (negative case, verifies no spurious PATCH)
+No other files need modification.
+
+File	Change type	Scope
+vercel-deployer.ts	Modify existing method + add one branch	Medium — ~40–60 lines net change
+vercel-deployer.test.ts	Add 4 new test cases	Small — ~80–100 lines
+Files that do NOT need modification: deployment-orchestrator.ts, render-deployer.ts, neon-connector.ts, types.ts, deployment-service.ts, all frontend files, DB schema. The orchestrator already forwards payloadEnvVars and payloadFrontendBuildCmd/payloadFrontendOutputDir to vercelDeployer.deploy() — the data flow is correct end-to-end; only the deployer's internal handling of the 409 path needs work.
+
+6. Estimated Implementation Effort
+Component                                   Complexity    Hours
+────────────────────────────────────────────────────────────────
+GET /v9/projects/{id}/env (read existing)   LOW           0.5h
+PATCH /v9/projects/{id}/env/{envId}         LOW           0.5h
+Logic: merge existing → decide add/patch    MEDIUM        0.5h
+PATCH /v9/projects/{id} for build settings  LOW           0.5h
+New test cases (4)                          MEDIUM        1.0h
+────────────────────────────────────────────────────────────────
+Total                                       SMALL PATCH   ~3.0h
+
+Relative to the original LB-004 scope estimate: If LB-004 had been planned as a full standalone sprint assuming nothing was implemented, it would have been an 8–12h sprint. LB-002 pre-empted roughly 70% of that work. What remains is a focused afternoon's work in two files.
+
+Summary
+LB-004 should be reduced to a small patch, not closed and not re-scoped as a full sprint.
+
+The entire structural foundation — 409 detection, project fetch, deployment trigger on existing project, rich metadata — is production-ready and fully tested courtesy of LB-002. The two remaining gaps are both inside upsertEnvVars and the 409 branch of vercel-deployer.ts: env vars are add-only (silently preserving stale values on re-deploy) and build settings are never reconciled on existing projects. Gap A is a real defect; Gap B is acceptable for MVP but worth fixing in the same pass. Both are bounded entirely within vercel-deployer.ts and its test file — two files, approximately three hours.
