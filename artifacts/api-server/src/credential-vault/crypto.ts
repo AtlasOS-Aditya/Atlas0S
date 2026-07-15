@@ -14,8 +14,14 @@ import {
 const ALGORITHM = "aes-256-gcm";
 
 function getKey(): Buffer {
-  const secret =
-    process.env.SESSION_SECRET ?? "atlas-os-default-insecure-fallback";
+  const secret = process.env.SESSION_SECRET;
+  if (!secret) {
+    throw new Error(
+      "SESSION_SECRET environment variable is required for credential vault " +
+      "operations. Ensure SESSION_SECRET is set and the application has been " +
+      "started through the normal startup sequence.",
+    );
+  }
   return createHash("sha256").update(secret).digest();
 }
 
