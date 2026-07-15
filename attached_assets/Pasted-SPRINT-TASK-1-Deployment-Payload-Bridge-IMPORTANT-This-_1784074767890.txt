@@ -1,0 +1,182 @@
+SPRINT TASK 1 — Deployment Payload Bridge
+
+IMPORTANT
+
+This is an EXISTING production application.
+
+This is NOT a feature mission.
+
+This is an integration mission.
+
+DO NOT:
+
+- create new services
+- create new deployment engines
+- create new deployers
+- redesign architecture
+- modify database schema
+- duplicate payload logic
+- duplicate smart question logic
+- create new provider abstractions
+- refactor unrelated code
+
+Reuse everything that already exists.
+
+====================================================
+
+FIRST TASK (MANDATORY)
+
+Before writing any code:
+
+Inspect the existing implementation of:
+
+- deployment-service
+- deployment-orchestrator
+- deployment-run types
+- vercel-deployer
+- render-deployer
+- deployment payload generator
+- StructuredPlanView
+- SmartQuestionsPanel
+- DeploymentPayloadPanel
+
+Determine exactly where the Deployment Payload should enter the existing deployment flow.
+
+Do NOT redesign the flow.
+
+====================================================
+
+OBJECTIVE
+
+Connect the existing Deployment Payload to the existing deployment pipeline.
+
+The payload already contains:
+
+- build commands
+- start commands
+- environment variables
+- provider selections
+- deployment order
+- metadata
+
+These values must become available to the Deployment Service and Deployment Orchestrator.
+
+Do NOT generate the payload again.
+
+Consume the existing payload.
+
+====================================================
+
+Implementation Rules
+
+Touch the minimum possible number of files.
+
+Prefer extending existing interfaces instead of creating new ones.
+
+No duplicate payload models.
+
+No duplicate environment models.
+
+No duplicate deployment models.
+
+====================================================
+
+Requirements
+
+The deployment pipeline must receive:
+
+Project
+
+Frontend
+
+Backend
+
+Database
+
+Environment Variables
+
+Build Commands
+
+Start Commands
+
+Provider Selection
+
+Deployment Order
+
+Metadata
+
+====================================================
+
+The payload should become the single source of truth for deployment execution.
+
+The Deployment Engine must consume the payload rather than reconstruct deployment information.
+
+====================================================
+
+Do NOT modify provider-specific deployment logic.
+
+Do NOT modify Vercel API calls.
+
+Do NOT modify Render API calls.
+
+This mission is ONLY about wiring.
+
+====================================================
+
+Success Criteria
+
+DeploymentPayload
+
+↓
+
+Deployment Service
+
+↓
+
+Deployment Orchestrator
+
+↓
+
+Provider Deployers
+
+No deployment behaviour should change yet.
+
+No new features should appear.
+
+Only the data flow changes.
+
+====================================================
+
+When finished provide:
+
+1. Executive Summary
+
+2. Files Modified
+
+3. Why each file changed
+
+4. Number of files touched
+
+5. Any duplicate logic removed
+
+6. Architecture impact
+
+7. Backward compatibility
+
+8. Manual testing steps
+
+9. Suggested next sprint task
+
+Before finishing verify:
+
+✓ No duplicate services
+
+✓ No duplicate types
+
+✓ No architecture redesign
+
+✓ Existing deployment engine reused
+
+✓ Existing provider deployers unchanged
+
+✓ Minimum number of modified files

@@ -255,7 +255,7 @@ export class DeploymentPlanService {
       const result = await deploymentReadinessService.analyze(projectId);
       // Questions whose category is "env_vars" or that are unanswered signal missing vars
       const missing = (result.questions ?? [])
-        .filter((q) => !q.answered && q.category === "env_vars")
+        .filter((q) => !q.answered && q.category === "environment")
         .map((q) => q.question ?? "")
         .filter(Boolean);
       if (missing.length > 0) return missing;

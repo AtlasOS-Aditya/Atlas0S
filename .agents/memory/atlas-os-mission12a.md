@@ -3,6 +3,18 @@ name: Atlas OS Mission 12A.1 — Deployment Plan Generator (Backend)
 description: New StructuredDeploymentPlan domain model, generator, service method, and route added to existing deployment-planner module.
 ---
 
+## Sprint Task 1 — Deployment Payload Bridge
+- **Wiring only** — no new services, engines, or deployers; 7 files touched (including 1 pre-existing bug fix)
+- **`DeploymentPayloadInput`** added to `deployment-engine/types.ts` — backend mirror of the frontend `DeploymentPayload`; `StartDeploymentInput.payload?` extended
+- **Route** `deployment-runs.ts` extracts `payload` from POST body and forwards to service
+- **Service** `deployment-service.ts` stores payload in `run.metadata` and forwards to orchestrator
+- **Orchestrator** `deployment-orchestrator.ts` — `run()` accepts `payload?`; logs status/providers/confidence after validate step; provider calls UNCHANGED
+- **Hook** `use-deployment-runs.ts` — `StartDeploymentVariables` interface exported; `payload?: DeploymentPayload` added to mutation type
+- **Deploy page** `deployment-run.tsx` — fetches `useStructuredPlan` + `useSmartQuestions` for selected project; computes `deploymentPayload` with `generateDeploymentPayload(plan, questions, {})`; passes to `startMutation.mutateAsync`
+- **Bug fixed**: `deployment-plan-service.ts` line 258 — `"env_vars"` → `"environment"` (correct `QuestionCategory` value)
+
+**Key constraint:** answers are `{}` on the deploy page (Smart Question answers live in StructuredPlanView state, different page). Detected plan values are forwarded; UNKNOWN fields stay UNKNOWN. Next sprint should wire plan-specific answers or persist them.
+
 ## M-012A.4 Deployment Payload Generator
 - **Pure frontend** — no new backend route. Payload is assembled client-side from plan + answers.
 - **New type** `DeploymentPayload` (+ `DeploymentPayloadStatus`) appended to `types/deployment-plan.ts`

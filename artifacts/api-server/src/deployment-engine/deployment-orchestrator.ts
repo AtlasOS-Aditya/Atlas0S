@@ -24,7 +24,7 @@ import { projectSettingsRepository } from "../repository-connector/project-setti
 import { db } from "@workspace/db";
 import { credentials } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
-import type { DeploymentRunStatus, ProviderDeployResult } from "./types";
+import type { DeploymentRunStatus, ProviderDeployResult, DeploymentPayloadInput } from "./types";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -72,8 +72,13 @@ async function findCredential(provider: "vercel" | "render" | "neon"): Promise<{
 // ─── Orchestrator ─────────────────────────────────────────────────────────────
 
 export class DeploymentOrchestrator {
-  async run(runId: string, projectId: string, planId: string | null): Promise<void> {
-    logger.info({ runId, projectId }, "Deployment pipeline starting");
+  async run(
+    runId: string,
+    projectId: string,
+    planId: string | null,
+    payload?: DeploymentPayloadInput,
+  ): Promise<void> {
+    logger.info({ runId, projectId, hasPayload: !!payload, payloadStatus: payload?.status }, "Deployment pipeline starting");
 
     // ── STEP 1: Preparing ────────────────────────────────────────────────────
 
@@ -155,6 +160,22 @@ export class DeploymentOrchestrator {
     }
 
     await log(runId, "validate", "success", "Validation complete — starting deployment pipeline");
+
+    // Log payload receipt so future sprint tasks can consume it from logs/metadata.
+    if (payload) {
+      await log(runId, "validate", "info",
+        `Deployment payload received — status: ${payload.status}` +
+        (payload.missingRequirements.length > 0
+          ? ` — missing: ${payload.missingRequirements.join(", ")}`
+          : " — all required values present"),
+      );
+      await log(runId, "validate", "info",
+        `Payload: frontend=${payload.frontend.framework}→${payload.frontend.provider}, ` +
+        `backend=${payload.backend.runtime}→${payload.backend.provider}, ` +
+        `database=${payload.database.provider}, ` +
+        `confidence=${payload.metadata.confidence}%`,
+      );
+    }
 
     // ── STEP 2: Deploy Frontend (Vercel) ─────────────────────────────────────
 
