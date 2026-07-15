@@ -3,6 +3,17 @@ name: Atlas OS Mission 12A.1 — Deployment Plan Generator (Backend)
 description: New StructuredDeploymentPlan domain model, generator, service method, and route added to existing deployment-planner module.
 ---
 
+## M-012A.4 Deployment Payload Generator
+- **Pure frontend** — no new backend route. Payload is assembled client-side from plan + answers.
+- **New type** `DeploymentPayload` (+ `DeploymentPayloadStatus`) appended to `types/deployment-plan.ts`
+- **New lib** `src/lib/deployment-payload-generator.ts` — `generateDeploymentPayload(plan, questions, answers)` pure function; `TITLE_TO_FIELD` map links question titles to plan fields; missingRequirements = required unanswered questions
+- **New component** `DeploymentPayloadPanel.tsx` — READY/INCOMPLETE badge, progress %, missing requirements list, JSON preview in ScrollArea; receives `payload + totalQuestions + answeredQuestions` props
+- **Modified** `SmartQuestionsPanel.tsx` — made controlled: removed internal `answers` state, added `answers` + `onAnswerChange` props
+- **Modified** `StructuredPlanView.tsx` — answer state lifted into `PlanContent`; `useSmartQuestions` called once and shared; `useMemo` for payload; both panels wired
+
+**Key mapping:** question `title` → plan field (e.g. "Frontend Build Command" → `frontend.buildCommand`; env_vars category → `environment[title]`)
+**Status logic:** READY if `questions.filter(q.required && !answers[q.id]).length === 0`
+
 ## M-012A.3 Smart Questions Engine
 - **New engine** `deployment-planner/smart-questions-engine.ts` — `SmartQuestionsEngine.derive(plan)` returns `SmartQuestion[]` from a `StructuredDeploymentPlan`; never asks for known values
 - **New service method** `DeploymentPlanService.getSmartQuestions(projectId)` — calls `generateStructured` then `derive`

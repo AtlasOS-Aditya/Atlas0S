@@ -1,0 +1,291 @@
+MISSION: M-012A.4 — Deployment Payload Generator
+
+IMPORTANT
+
+This is an EXISTING production application.
+
+Your objective is ONLY to implement the Deployment Payload Generator.
+
+DO NOT:
+
+- redesign architecture
+- modify existing deployment workflow
+- duplicate services
+- create a deployment engine
+- deploy anything
+- persist payloads to the database
+- create new frameworks
+- rename files
+- remove functionality
+- change authentication
+
+Reuse the existing architecture.
+
+====================================================
+
+FIRST TASK (MANDATORY)
+
+Before writing ANY code:
+
+Search the codebase for existing:
+
+- Deployment Plan
+- Smart Questions
+- Deployment Readiness
+- AI Context
+- Recommendation Engine
+- Types
+- Services
+- API routes
+
+Reuse existing implementations wherever possible.
+
+Do NOT duplicate logic.
+
+Minimize the number of modified files.
+
+====================================================
+
+OBJECTIVE
+
+Generate a Deployment Payload by combining:
+
+1. Structured Deployment Plan
+
+2. Smart Question Answers
+
+The payload represents the final deployment configuration.
+
+It is NOT responsible for deployment.
+
+====================================================
+
+The Deployment Payload must contain only:
+
+Project
+
+Frontend
+
+Backend
+
+Database
+
+Environment Variables
+
+Deployment Providers
+
+Build Commands
+
+Start Commands
+
+Deployment Order
+
+Metadata
+
+====================================================
+
+Rules
+
+Never guess values.
+
+If a required value is still missing:
+
+Mark the payload as:
+
+status = INCOMPLETE
+
+Include a list:
+
+missingRequirements
+
+Example:
+
+DATABASE_URL
+
+JWT_SECRET
+
+Build Command
+
+====================================================
+
+If every required value exists:
+
+status = READY
+
+====================================================
+
+Metadata
+
+Include:
+
+generatedAt
+
+payloadVersion
+
+confidence
+
+projectId
+
+====================================================
+
+Frontend
+
+Include:
+
+framework
+
+provider
+
+buildCommand
+
+outputDirectory
+
+====================================================
+
+Backend
+
+Include:
+
+runtime
+
+framework
+
+provider
+
+startCommand
+
+port
+
+====================================================
+
+Database
+
+Include:
+
+provider
+
+orm
+
+migrationTool
+
+====================================================
+
+Environment
+
+Merge:
+
+Detected Variables
+
++
+
+Smart Question Answers
+
+Question answers override UNKNOWN values.
+
+====================================================
+
+Deployment Order
+
+Reuse the existing Deployment Plan order.
+
+Do NOT regenerate it.
+
+====================================================
+
+Frontend
+
+Add a new Deployment Payload section below Smart Questions.
+
+Display:
+
+Payload Status
+
+READY / INCOMPLETE
+
+Completion %
+
+Missing Requirements
+
+JSON Preview (read-only)
+
+Do NOT allow editing.
+
+====================================================
+
+When payload status becomes READY,
+
+display
+
+Ready for Deployment
+
+Do NOT deploy.
+
+====================================================
+
+Rules
+
+No database changes.
+
+No schema changes.
+
+No deployment execution.
+
+No provider API calls.
+
+No new frameworks.
+
+Reuse existing UI.
+
+====================================================
+
+Success Criteria
+
+A user can answer the Smart Questions and immediately see:
+
+• Deployment Payload generated
+
+• READY or INCOMPLETE
+
+• Missing requirements
+
+• Final deployment configuration
+
+• Read-only payload preview
+
+====================================================
+
+When implementation is complete,
+
+DO NOT output code first.
+
+Instead provide:
+
+1. Executive Summary
+
+2. Files Created
+
+3. Files Modified
+
+4. Files Deleted
+
+5. API Changes
+
+6. UI Changes
+
+7. Backward Compatibility Risks
+
+8. Known Limitations
+
+9. Manual Testing Instructions
+
+10. Credit-saving recommendations
+
+Before finishing verify:
+
+- No duplicate services were created.
+
+- Existing architecture was reused.
+
+- No deployment code was introduced.
+
+- The number of modified files was minimized.
