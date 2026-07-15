@@ -17,11 +17,12 @@ export class DeploymentService {
     const run = await deploymentRunRepository.create(
       input.projectId,
       input.planId ?? null,
-      { startedVia: "api" },
+      // Store payload in metadata so it persists with the run record.
+      { startedVia: "api", payload: input.payload ?? null },
     );
 
     // Fire-and-forget — pipeline updates status/logs in DB
-    deploymentOrchestrator.run(run.id, input.projectId, input.planId ?? null).catch((err) => {
+    deploymentOrchestrator.run(run.id, input.projectId, input.planId ?? null, input.payload).catch((err) => {
       logger.error({ err, runId: run.id }, "Unhandled error in deployment pipeline");
     });
 

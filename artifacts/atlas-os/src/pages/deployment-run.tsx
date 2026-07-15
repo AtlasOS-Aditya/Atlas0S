@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Rocket, Play, RefreshCw, AlertCircle, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,9 @@ import {
   useRetryDeployment,
 } from "@/hooks/use-deployment-runs";
 import { isTerminalStatus } from "@/types/deployment-run";
+import { useStructuredPlan } from "@/hooks/use-structured-plan";
+import { useSmartQuestions } from "@/hooks/use-smart-questions";
+import { generateDeploymentPayload } from "@/lib/deployment-payload-generator";
 
 export default function DeploymentRunPage() {
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
@@ -44,6 +47,23 @@ export default function DeploymentRunPage() {
   // Logs for active/selected run
   const { data: logs = [] } = useDeploymentLogs(activeRunId, isActive);
 
+  // Fetch structured plan + questions for the selected project so the payload
+  // can be computed and forwarded to the deployment pipeline. Both hooks are
+  // disabled when no project is selected (enabled: !!projectId inside each).
+  const { data: structuredPlan } = useStructuredPlan(selectedProjectId ?? "");
+  const { data: smartQuestions = [] } = useSmartQuestions(selectedProjectId ?? "");
+
+  // Compute deployment payload from plan + questions (no answers on this page —
+  // the plan's detected values are still forwarded; UNKNOWN fields stay UNKNOWN).
+  // This becomes the source-of-truth input for the orchestrator.
+  const deploymentPayload = useMemo(
+    () =>
+      structuredPlan
+        ? generateDeploymentPayload(structuredPlan, smartQuestions, {})
+        : undefined,
+    [structuredPlan, smartQuestions],
+  );
+
   // Mutations
   const startMutation = useStartDeployment();
   const cancelMutation = useCancelDeployment();
@@ -55,7 +75,10 @@ export default function DeploymentRunPage() {
       return;
     }
     try {
-      const run = await startMutation.mutateAsync({ projectId: selectedProjectId });
+      const run = await startMutation.mutateAsync({
+        projectId: selectedProjectId,
+        payload: deploymentPayload,
+      });
       setActiveRunId(run.id);
       toast.success("Deployment started");
     } catch (err) {

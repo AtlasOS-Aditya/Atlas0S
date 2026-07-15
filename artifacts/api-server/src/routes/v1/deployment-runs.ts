@@ -1,19 +1,28 @@
 import { Router, Request, Response } from "express";
 import { deploymentService } from "../../deployment-engine/deployment-service";
 import { logger } from "../../lib/logger";
+import type { DeploymentPayloadInput } from "../../deployment-engine/types";
 
 const router = Router();
 
 // ─── POST /deployments/start ──────────────────────────────────────────────────
 
 router.post("/start", async (req: Request, res: Response) => {
-  const { projectId, planId } = req.body as { projectId?: string; planId?: string };
+  const { projectId, planId, payload } = req.body as {
+    projectId?: string;
+    planId?: string;
+    payload?: DeploymentPayloadInput;
+  };
   if (!projectId?.trim()) {
     res.status(400).json({ success: false, error: "projectId is required" });
     return;
   }
   try {
-    const run = await deploymentService.start({ projectId: projectId.trim(), planId: planId ?? null });
+    const run = await deploymentService.start({
+      projectId: projectId.trim(),
+      planId: planId ?? null,
+      payload: payload ?? undefined,
+    });
     res.status(201).json({ success: true, data: run });
   } catch (err) {
     logger.error({ err, projectId }, "Failed to start deployment");

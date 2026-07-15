@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { DeploymentRun, DeploymentLog } from "@/types/deployment-run";
+import type { DeploymentPayload } from "@/types/deployment-plan";
 
 const BASE = `${import.meta.env.BASE_URL}api/v1/deployments`.replace(/\/+/g, "/").replace(":/", "://");
 
@@ -50,9 +51,16 @@ export function useDeploymentLogs(runId: string | null, active = false) {
 
 // ─── Start ────────────────────────────────────────────────────────────────────
 
+export interface StartDeploymentVariables {
+  projectId: string;
+  planId?: string | null;
+  /** Optional deployment payload — forwarded to the orchestrator as the source of truth for build config. */
+  payload?: DeploymentPayload;
+}
+
 export function useStartDeployment() {
   const qc = useQueryClient();
-  return useMutation<DeploymentRun, Error, { projectId: string; planId?: string | null }>({
+  return useMutation<DeploymentRun, Error, StartDeploymentVariables>({
     mutationFn: (body) =>
       apiFetch<DeploymentRun>(`${BASE}/start`, {
         method: "POST",
