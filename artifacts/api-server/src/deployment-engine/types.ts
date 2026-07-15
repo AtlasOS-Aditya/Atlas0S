@@ -111,9 +111,31 @@ export interface DeploymentTargetResult {
 
 // ─── Provider Results ─────────────────────────────────────────────────────────
 
+/**
+ * Extended deployment metadata returned by provider deployers.
+ * All fields are optional — only populated when the provider surfaces them.
+ * Vercel: projectId, deploymentId, deploymentUrl, deploymentStatus are set
+ *         after a successful project creation + deployment trigger.
+ */
+export interface DeploymentMeta {
+  /** Provider-assigned project identifier (e.g. Vercel "prj_…"). */
+  projectId?: string;
+  /** Provider-assigned deployment identifier (e.g. Vercel "dpl_…"). */
+  deploymentId?: string;
+  /** Live deployment URL returned by the provider. */
+  deploymentUrl?: string;
+  /**
+   * Deployment status at the time of the API call.
+   * Vercel values: "QUEUED" | "BUILDING" | "READY" | "ERROR" | "trigger_failed"
+   */
+  deploymentStatus?: string;
+}
+
 export interface ProviderDeployResult {
   success: boolean;
   url?: string;
   message: string;
   logs: Array<{ level: DeploymentLogLevel; message: string }>;
+  /** Rich deployment metadata from the provider — populated when available. */
+  deploymentMeta?: DeploymentMeta;
 }
