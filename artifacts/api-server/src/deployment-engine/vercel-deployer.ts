@@ -17,6 +17,7 @@
  *   4. Return rich metadata    projectId, deploymentId, deploymentUrl, deploymentStatus
  */
 import type { ProviderDeployResult, DeploymentLogLevel, DeploymentMeta } from "./types";
+import { retryFetch } from "./provider-retry";
 
 // ─── Vercel API shapes ────────────────────────────────────────────────────────
 
@@ -91,13 +92,16 @@ export class VercelDeployer {
   async deploy(opts: VercelDeployOptions): Promise<ProviderDeployResult> {
     const logs: Array<{ level: DeploymentLogLevel; message: string }> = [];
     const log = (level: DeploymentLogLevel, msg: string) => logs.push({ level, message: msg });
+    const warn = (msg: string) => log("warning", msg);
+    /** retryFetch pre-bound to this deployer's provider label and log channel. */
+    const rf = (url: string, init: Omit<RequestInit, "signal">, ms = TIMEOUT) =>
+      retryFetch(url, init, { provider: "Vercel", warn, timeoutMs: ms });
 
     try {
       // ── 1. Validate token ──────────────────────────────────────────────────
       log("info", "Verifying Vercel API token...");
-      const authRes = await fetch(`${BASE}/v2/user`, {
+      const authRes = await rf(`${BASE}/v2/user`, {
         headers: headers(opts.token),
-        signal: AbortSignal.timeout(TIMEOUT),
       });
       if (!authRes.ok) {
         const msg = authRes.status === 401
@@ -141,11 +145,10 @@ export class VercelDeployer {
         log("info", `Configuring ${envVarEntries.length} environment variable(s) on Vercel project`);
       }
 
-      const createRes = await fetch(`${BASE}/v9/projects`, {
+      const createRes = await rf(`${BASE}/v9/projects`, {
         method: "POST",
         headers: headers(opts.token),
         body: JSON.stringify(projectBody),
-        signal: AbortSignal.timeout(TIMEOUT),
       });
 
       let project: VercelProject;
@@ -154,9 +157,8 @@ export class VercelDeployer {
       if (createRes.status === 409) {
         // ── 2a. Project already exists — fetch it and update its configuration ──
         log("info", `Project "${safeName}" already exists — fetching and updating configuration...`);
-        const getRes = await fetch(`${BASE}/v9/projects/${safeName}`, {
+        const getRes = await rf(`${BASE}/v9/projects/${safeName}`, {
           headers: headers(opts.token),
-          signal: AbortSignal.timeout(TIMEOUT),
         });
         if (!getRes.ok) {
           const msg = `Could not retrieve existing project: HTTP ${getRes.status}`;
@@ -176,11 +178,10 @@ export class VercelDeployer {
 
         if (Object.keys(settingsPatch).length > 0) {
           log("info", `Reconciling project settings (${Object.keys(settingsPatch).join(", ")})...`);
-          const patchRes = await fetch(`${BASE}/v9/projects/${project.id}`, {
+          const patchRes = await rf(`${BASE}/v9/projects/${project.id}`, {
             method: "PATCH",
             headers: headers(opts.token),
             body: JSON.stringify(settingsPatch),
-            signal: AbortSignal.timeout(TIMEOUT),
           });
           if (patchRes.ok) {
             log("success", "Project settings updated");
@@ -226,11 +227,10 @@ export class VercelDeployer {
         target: "production",
       };
 
-      const deployRes = await fetch(`${BASE}/v13/deployments`, {
+      const deployRes = await rf(`${BASE}/v13/deployments`, {
         method: "POST",
         headers: headers(opts.token),
         body: JSON.stringify(deployBody),
-        signal: AbortSignal.timeout(TIMEOUT),
       });
 
       // Fallback URL — used when the deployment trigger succeeds or we need to
@@ -303,12 +303,14 @@ export class VercelDeployer {
     entries: Array<[string, string]>,
     log: (level: DeploymentLogLevel, msg: string) => void,
   ): Promise<void> {
+    const warn = (msg: string) => log("warning", msg);
+    const rf = (url: string, init: Omit<RequestInit, "signal">) =>
+      retryFetch(url, init, { provider: "Vercel", warn, timeoutMs: TIMEOUT });
     // ── 1. Fetch current env vars to resolve PATCH vs POST per key ────────────
     const existingById = new Map<string, string>(); // key → internal envId
     try {
-      const listRes = await fetch(`${BASE}/v9/projects/${projectId}/env`, {
+      const listRes = await rf(`${BASE}/v9/projects/${projectId}/env`, {
         headers: headers(token),
-        signal: AbortSignal.timeout(TIMEOUT),
       });
       if (listRes.ok) {
         const listBody = (await listRes.json()) as VercelEnvListResponse;
@@ -333,11 +335,10 @@ export class VercelDeployer {
       try {
         if (envId) {
           // Key exists — PATCH the existing variable with the new value
-          const res = await fetch(`${BASE}/v9/projects/${projectId}/env/${envId}`, {
+          const res = await rf(`${BASE}/v9/projects/${projectId}/env/${envId}`, {
             method: "PATCH",
             headers: headers(token),
             body: JSON.stringify({ value }),
-            signal: AbortSignal.timeout(TIMEOUT),
           });
           if (res.ok) {
             updated++;
@@ -347,7 +348,7 @@ export class VercelDeployer {
           }
         } else {
           // Key absent — POST to create
-          const res = await fetch(`${BASE}/v9/projects/${projectId}/env`, {
+          const res = await rf(`${BASE}/v9/projects/${projectId}/env`, {
             method: "POST",
             headers: headers(token),
             body: JSON.stringify({
@@ -356,7 +357,6 @@ export class VercelDeployer {
               target: ["production", "preview", "development"],
               type: "plain",
             }),
-            signal: AbortSignal.timeout(TIMEOUT),
           });
           if (res.ok) {
             added++;

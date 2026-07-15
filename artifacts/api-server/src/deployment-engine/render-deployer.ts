@@ -7,6 +7,7 @@
  * Scope required: Owner API key (from Render dashboard → Account Settings → API Keys)
  */
 import type { ProviderDeployResult, DeploymentLogLevel } from "./types";
+import { retryFetch } from "./provider-retry";
 
 interface RenderOwner {
   owner: { id: string; name: string; type: string };
@@ -64,13 +65,16 @@ export class RenderDeployer {
   async deploy(opts: RenderDeployOptions): Promise<ProviderDeployResult> {
     const logs: Array<{ level: DeploymentLogLevel; message: string }> = [];
     const log = (level: DeploymentLogLevel, msg: string) => logs.push({ level, message: msg });
+    const warn = (msg: string) => log("warning", msg);
+    /** retryFetch pre-bound to this deployer's provider label and log channel. */
+    const rf = (url: string, init: Omit<RequestInit, "signal">) =>
+      retryFetch(url, init, { provider: "Render", warn, timeoutMs: TIMEOUT });
 
     try {
       // 1. Validate token — get owner ID
       log("info", "Verifying Render API key...");
-      const ownersRes = await fetch(`${BASE}/owners?limit=1`, {
+      const ownersRes = await rf(`${BASE}/owners?limit=1`, {
         headers: headers(opts.token),
-        signal: AbortSignal.timeout(TIMEOUT),
       });
       if (!ownersRes.ok) {
         const msg = ownersRes.status === 401
@@ -125,11 +129,10 @@ export class RenderDeployer {
         log("info", `Injecting ${Object.keys(opts.envVars).length} environment variable(s) into Render service`);
       }
 
-      const createRes = await fetch(`${BASE}/services`, {
+      const createRes = await rf(`${BASE}/services`, {
         method: "POST",
         headers: headers(opts.token),
         body: JSON.stringify(serviceBody),
-        signal: AbortSignal.timeout(TIMEOUT),
       });
 
       if (!createRes.ok) {
