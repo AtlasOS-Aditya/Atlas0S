@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { useStructuredPlan, useRefreshStructuredPlan } from "@/hooks/use-structured-plan";
+import { SmartQuestionsPanel } from "./SmartQuestionsPanel";
 import type {
   StructuredDeploymentPlan,
   StructuredProviderOption,
@@ -361,6 +362,9 @@ function PlanContent({
           </ol>
         )}
       </SectionCard>
+
+      {/* ── Smart Questions ───────────────────────────────────────────────────── */}
+      <SmartQuestionsPanel projectId={plan.projectId} />
     </div>
   );
 }

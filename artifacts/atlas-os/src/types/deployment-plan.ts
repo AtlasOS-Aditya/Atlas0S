@@ -218,6 +218,34 @@ export interface StructuredDeploymentPlan {
   generatedAt: string;
 }
 
+// ─── M-012A.3 Smart Questions ─────────────────────────────────────────────────
+
+export type SmartQuestionCategory =
+  | "env_vars"
+  | "build_config"
+  | "database"
+  | "provider_selection";
+
+export type SmartQuestionValidationType = "text" | "password" | "number" | "select";
+
+export interface SmartQuestion {
+  id: string;
+  category: SmartQuestionCategory;
+  title: string;
+  description: string;
+  required: boolean;
+  suggestedValue: string | null;
+  validationType: SmartQuestionValidationType;
+  selectOptions?: string[];
+}
+
+export const SMART_QUESTION_CATEGORY_LABELS: Record<SmartQuestionCategory, string> = {
+  env_vars:          "Environment Variables",
+  build_config:      "Build Configuration",
+  database:          "Database",
+  provider_selection: "Provider Selection",
+};
+
 // ─── UI Helpers ───────────────────────────────────────────────────────────────
 
 export const ROLE_LABELS: Record<ProviderRole, string> = {

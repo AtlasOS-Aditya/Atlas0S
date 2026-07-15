@@ -53,6 +53,23 @@ deploymentPlanRouter.get("/deployment-plan/history", async (req: Request, res: R
   }
 });
 
+// ─── GET /projects/:id/deployment-plan/smart-questions ───────────────────────
+// M-012A.3 — Derives SmartQuestion[] from the StructuredDeploymentPlan.
+// Read-only: no state created or modified. Must be before /:planId.
+
+deploymentPlanRouter.get("/deployment-plan/smart-questions", async (req: Request, res: Response) => {
+  const { id: projectId } = req.params as { id: string };
+  try {
+    const questions = await deploymentPlanService.getSmartQuestions(projectId);
+    res.json({ success: true, data: questions });
+    return;
+  } catch (err) {
+    logger.error({ err, projectId }, "Failed to derive smart questions");
+    res.status(500).json({ success: false, error: "Failed to derive smart questions" });
+    return;
+  }
+});
+
 // ─── GET /projects/:id/deployment-plan/structured ────────────────────────────
 // M-012A.1 — Derives a focused StructuredDeploymentPlan from existing analysis.
 // Read-only: no state is created or modified. Must be declared before /:planId.

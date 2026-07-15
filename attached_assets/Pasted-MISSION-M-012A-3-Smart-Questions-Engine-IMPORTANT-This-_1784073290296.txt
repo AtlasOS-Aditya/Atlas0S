@@ -1,0 +1,281 @@
+MISSION: M-012A.3 — Smart Questions Engine
+
+IMPORTANT
+
+This is an EXISTING production application.
+
+Your objective is ONLY to build the Smart Questions Engine.
+
+DO NOT:
+
+- redesign architecture
+- modify existing deployment workflow
+- duplicate services
+- create parallel AI engines
+- create a new recommendation engine
+- change authentication
+- rename files
+- remove functionality
+- introduce new frameworks
+- persist answers to the database
+- implement deployment execution
+
+Reuse the existing architecture.
+
+====================================================
+
+FIRST TASK (MANDATORY)
+
+Before writing ANY code:
+
+Search the codebase for existing:
+
+- Deployment Readiness
+- Recommendation Engine
+- AI Context
+- Deployment Plan
+- Question components
+- Form components
+- Card components
+- Existing hooks
+- Existing routes
+
+Reuse all existing logic whenever possible.
+
+Do NOT duplicate functionality.
+
+Minimize modified files.
+
+====================================================
+
+OBJECTIVE
+
+Atlas already knows most of the deployment information.
+
+The Smart Questions Engine must identify ONLY the information that is still missing before deployment.
+
+Generate a list of missing deployment inputs using the existing:
+
+- AI Context
+- Deployment Readiness
+- Recommendation Engine
+- Structured Deployment Plan
+
+Do NOT perform another repository analysis.
+
+====================================================
+
+Question Categories
+
+Support these categories only.
+
+Environment Variables
+
+Examples:
+
+DATABASE_URL
+
+JWT_SECRET
+
+OPENAI_API_KEY
+
+VITE_API_URL
+
+Provider Selection
+
+Ask ONLY if a provider cannot be confidently recommended.
+
+Examples:
+
+Frontend Provider
+
+Backend Provider
+
+Deployment Region
+
+Build Configuration
+
+Ask ONLY if required information is missing.
+
+Examples:
+
+Build Command
+
+Output Directory
+
+Start Command
+
+Port
+
+Database
+
+Only ask if database information is incomplete.
+
+====================================================
+
+Question Rules
+
+Every question must contain:
+
+id
+
+title
+
+description
+
+category
+
+required (boolean)
+
+suggestedValue (if available)
+
+currentValue (if already answered)
+
+validationType
+
+Examples
+
+Text
+
+Password
+
+Number
+
+Select
+
+====================================================
+
+IMPORTANT
+
+Never ask questions for values Atlas already knows.
+
+If DATABASE_URL is already detected,
+
+DO NOT ask for DATABASE_URL.
+
+If Vercel is already confidently recommended,
+
+DO NOT ask which frontend provider to use.
+
+Ask ONLY for UNKNOWN or missing values.
+
+====================================================
+
+Frontend UI
+
+Add a new section directly below the Deployment Plan.
+
+Title:
+
+Smart Questions
+
+Display:
+
+Question title
+
+Short description
+
+Input field
+
+Suggested value (if available)
+
+Validation
+
+Required badge
+
+Display a completion summary.
+
+Example:
+
+Deployment Readiness
+
+12 / 15 questions complete
+
+Show a progress bar.
+
+====================================================
+
+When every required question has a value,
+
+display
+
+Deployment Ready
+
+instead of
+
+Questions Remaining.
+
+Do NOT deploy.
+
+====================================================
+
+Rules
+
+Reuse existing UI components.
+
+Reuse existing API layer.
+
+Do NOT create duplicate hooks.
+
+Do NOT persist answers.
+
+Store answers in component state only.
+
+No backend schema changes.
+
+No database changes.
+
+No new frameworks.
+
+====================================================
+
+Success Criteria
+
+A user opening the Deployment Plan can immediately see:
+
+• what Atlas already knows
+
+• what Atlas still needs
+
+• why each question is required
+
+• suggested values when available
+
+• deployment readiness progress
+
+No deployment is performed.
+
+====================================================
+
+When implementation is complete,
+
+DO NOT output code first.
+
+Instead provide:
+
+1. Executive Summary
+
+2. Files Created
+
+3. Files Modified
+
+4. Files Deleted
+
+5. API Changes
+
+6. UI Changes
+
+7. Backward Compatibility Risks
+
+8. Known Limitations
+
+9. Manual Testing Instructions
+
+10. Credit-saving recommendations for the next mission
+
+Before finishing, verify:
+
+- No duplicate services were created.
+- No duplicate components were created.
+- Existing architecture was reused wherever possible.
+- The number of modified files was minimized.

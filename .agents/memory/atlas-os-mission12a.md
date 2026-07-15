@@ -3,6 +3,17 @@ name: Atlas OS Mission 12A.1 — Deployment Plan Generator (Backend)
 description: New StructuredDeploymentPlan domain model, generator, service method, and route added to existing deployment-planner module.
 ---
 
+## M-012A.3 Smart Questions Engine
+- **New engine** `deployment-planner/smart-questions-engine.ts` — `SmartQuestionsEngine.derive(plan)` returns `SmartQuestion[]` from a `StructuredDeploymentPlan`; never asks for known values
+- **New service method** `DeploymentPlanService.getSmartQuestions(projectId)` — calls `generateStructured` then `derive`
+- **New route** `GET /deployment-plan/smart-questions` — declared before `/:planId` wildcard to avoid shadowing
+- **New frontend type** `SmartQuestion` + `SMART_QUESTION_CATEGORY_LABELS` appended to `types/deployment-plan.ts`
+- **New hook** `use-smart-questions.ts` — `useSmartQuestions(projectId)` GET query, 60s stale
+- **New component** `SmartQuestionsPanel.tsx` — local `useState` for answers (no persistence), progress bar, "Deployment Ready" badge, grouped by category
+- **Modified** `StructuredPlanView.tsx` — renders `SmartQuestionsPanel` at bottom using `plan.projectId`
+
+**Question derivation rules:** missing env vars → password/text; build_config gaps only if frontend/backend detected; database only if provider UNKNOWN AND recommendation exists; port is optional (required: false)
+
 ## M-012A.2 UI additions
 - **New types** appended to `src/types/deployment-plan.ts`: full `StructuredDeploymentPlan` mirror of the backend model
 - **New hook** `src/hooks/use-structured-plan.ts`: `useStructuredPlan(projectId)` — useQuery wrapping POST, 60s stale, auto-generates on tab open; `useRefreshStructuredPlan` for manual invalidation

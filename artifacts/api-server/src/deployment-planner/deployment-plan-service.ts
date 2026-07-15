@@ -9,6 +9,7 @@ import { costEstimator } from "./cost-estimator";
 import { envVarAnalyzer } from "./env-var-analyzer";
 import { planExporter } from "./plan-exporter";
 import { planGenerator } from "./plan-generator";
+import { smartQuestionsEngine, SmartQuestion } from "./smart-questions-engine";
 import { deploymentPlanRepository } from "./deployment-plan-repository";
 import {
   DeploymentPlan,
@@ -97,6 +98,14 @@ export class DeploymentPlanService {
 
   async getHistory(projectId: string): Promise<DeploymentPlanHistoryItem[]> {
     return deploymentPlanRepository.getHistory(projectId);
+  }
+
+  // ─── M-012A.3 Smart Questions ─────────────────────────────────────────────────
+
+  async getSmartQuestions(projectId: string): Promise<SmartQuestion[]> {
+    logger.info({ projectId }, "Deriving smart questions from structured plan");
+    const plan = await this.generateStructured(projectId);
+    return smartQuestionsEngine.derive(plan);
   }
 
   // ─── M-012A.1 Structured Plan ────────────────────────────────────────────────
