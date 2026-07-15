@@ -3,6 +3,13 @@ name: Atlas OS Mission 12A.1 — Deployment Plan Generator (Backend)
 description: New StructuredDeploymentPlan domain model, generator, service method, and route added to existing deployment-planner module.
 ---
 
+## Sprint Task 2 — Provider Payload Consumption
+- **3 files only** — `vercel-deployer.ts`, `render-deployer.ts`, `deployment-orchestrator.ts`
+- **Sentinel filter**: `isSentinel()` helper in orchestrator rejects `"UNKNOWN"`, `"DETECTED"`, `"N/A"` before passing to providers; both deployers only receive real values
+- **Vercel**: `VercelDeployOptions` extended with `buildCommand?`, `outputDirectory?`, `envVars?`; project creation body now injects `environmentVariables` array (target: production+preview+development, type: plain)
+- **Render**: `RenderDeployOptions` extended with `buildCommand?`, `envVars?`; hardcoded `"npm install && npm run build"` replaced with `opts.buildCommand ?? "npm install && npm run build"`; `envVars` injected as `[{key,value}]` array on service body
+- **Orchestrator**: extracts `payloadFrontendBuildCmd`, `payloadFrontendOutputDir`, `payloadFrontendFramework`, `payloadBackendStartCmd`, `payloadEnvVars` after payload logging; forwards into deployer calls; `payload === undefined` → all `resolved()` return `undefined` → deployers use existing defaults (fully backward compatible)
+
 ## Sprint Task 1 — Deployment Payload Bridge
 - **Wiring only** — no new services, engines, or deployers; 7 files touched (including 1 pre-existing bug fix)
 - **`DeploymentPayloadInput`** added to `deployment-engine/types.ts` — backend mirror of the frontend `DeploymentPayload`; `StartDeploymentInput.payload?` extended

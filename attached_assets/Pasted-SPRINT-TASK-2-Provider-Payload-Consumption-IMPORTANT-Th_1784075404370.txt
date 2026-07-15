@@ -1,0 +1,184 @@
+SPRINT TASK 2 — Provider Payload Consumption
+
+IMPORTANT
+
+This is an EXISTING production application.
+
+This is NOT a feature mission.
+
+This is an integration mission.
+
+DO NOT:
+
+- create new services
+- create new deployment engines
+- create new deployers
+- redesign architecture
+- duplicate payload models
+- duplicate deployment models
+- modify database schema
+- create new API routes
+- refactor unrelated code
+
+Reuse everything already implemented.
+
+====================================================
+
+FIRST TASK (MANDATORY)
+
+Before writing ANY code:
+
+Inspect:
+
+- deployment-orchestrator.ts
+- vercel-deployer.ts
+- render-deployer.ts
+- deployment-engine/types.ts
+- DeploymentPayloadInput
+- DeploymentPayload model
+
+Determine exactly how payload values should flow into the existing deployers.
+
+Do NOT redesign the deployment pipeline.
+
+====================================================
+
+OBJECTIVE
+
+The Deployment Payload already reaches the Deployment Orchestrator.
+
+Use it.
+
+Pass payload values into the existing provider deployers.
+
+====================================================
+
+VERCEL
+
+Extend the existing Vercel deploy options only if required.
+
+Support:
+
+- environment variables
+- build command (if supported)
+- output directory (if supported)
+
+Do NOT change existing deployment behaviour for projects that do not provide these values.
+
+====================================================
+
+RENDER
+
+Replace hardcoded values with payload values.
+
+Support:
+
+- buildCommand
+- startCommand
+- environment variables
+
+Only use payload values when present.
+
+Fallback to the current defaults when absent.
+
+====================================================
+
+ORCHESTRATOR
+
+Extract from DeploymentPayload:
+
+- frontend.buildCommand
+- frontend.outputDirectory
+- backend.startCommand
+- environment
+- provider selections
+
+Forward these values into the existing deployers.
+
+Do NOT regenerate deployment information.
+
+The payload is now the source of truth.
+
+====================================================
+
+RULES
+
+No duplicate payload generation.
+
+No duplicate environment parsing.
+
+No duplicate provider logic.
+
+No schema changes.
+
+No database changes.
+
+No new endpoints.
+
+Modify the minimum possible number of files.
+
+====================================================
+
+BACKWARD COMPATIBILITY
+
+Deployment must continue to work when:
+
+payload == undefined
+
+Fallback to existing behaviour.
+
+====================================================
+
+SUCCESS CRITERIA
+
+DeploymentPayload
+
+↓
+
+Deployment Orchestrator
+
+↓
+
+VercelDeployer
+
+↓
+
+RenderDeployer
+
+The deployers consume payload values when available.
+
+Otherwise they behave exactly as before.
+
+====================================================
+
+When finished provide:
+
+1. Executive Summary
+
+2. Files Modified
+
+3. Why each file changed
+
+4. Hardcoded values removed
+
+5. Payload fields now consumed
+
+6. Backward compatibility
+
+7. Manual testing steps
+
+8. Suggested next launch blocker
+
+Before finishing verify:
+
+✓ Existing deployment engine reused
+
+✓ Existing deployers reused
+
+✓ No duplicate services
+
+✓ No schema changes
+
+✓ No new deployment engine
+
+✓ Minimum number of files modified
