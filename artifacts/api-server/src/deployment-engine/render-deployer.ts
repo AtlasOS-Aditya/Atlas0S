@@ -34,6 +34,18 @@ export interface RenderDeployOptions {
   startCommand?: string | null;
   /** Environment variables to set on the Render service at creation time. */
   envVars?: Record<string, string>;
+  /**
+   * Render service type.
+   * - "web_service" (default) — long-running Node.js / Python / Go process
+   * - "static_site" — pre-built static assets served from Render CDN
+   * Set by DeploymentTargetSelector from repository metadata.
+   */
+  serviceType?: "web_service" | "static_site";
+  /**
+   * Static site output directory (used when serviceType === "static_site").
+   * Defaults to "dist".
+   */
+  outputDirectory?: string | null;
 }
 
 const BASE = "https://api.render.com/v1";
@@ -84,22 +96,29 @@ export class RenderDeployer {
         .replace(/-+/g, "-")
         .slice(0, 63);
 
-      log("info", `Creating Render web service "${safeName}"...`);
+      const isStaticSite = opts.serviceType === "static_site";
+      log("info", `Creating Render ${isStaticSite ? "static site" : "web service"} "${safeName}"...`);
 
       const serviceBody: Record<string, unknown> = {
-        type: "web_service",
+        type: isStaticSite ? "static_site" : "web_service",
         name: safeName,
         ownerId,
         repo: opts.repoUrl,
         branch: opts.branch,
         autoDeploy: "yes",
-        serviceDetails: {
-          env: "node",
-          region: "oregon",
-          plan: "free",
-          buildCommand: opts.buildCommand ?? "npm install && npm run build",
-          startCommand: opts.startCommand ?? "npm start",
-        },
+        serviceDetails: isStaticSite
+          ? {
+              buildCommand: opts.buildCommand ?? "npm run build",
+              outputDir:    opts.outputDirectory ?? "dist",
+              pullRequestPreviewsEnabled: "yes",
+            }
+          : {
+              env:          "node",
+              region:       "oregon",
+              plan:         "free",
+              buildCommand: opts.buildCommand ?? "npm install && npm run build",
+              startCommand: opts.startCommand ?? "npm start",
+            },
       };
       if (opts.envVars && Object.keys(opts.envVars).length > 0) {
         serviceBody["envVars"] = Object.entries(opts.envVars).map(([key, value]) => ({ key, value }));

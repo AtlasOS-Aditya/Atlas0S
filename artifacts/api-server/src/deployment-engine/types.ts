@@ -70,6 +70,45 @@ export interface StartDeploymentInput {
   payload?: DeploymentPayloadInput;
 }
 
+// ─── Target Selection ─────────────────────────────────────────────────────────
+
+/**
+ * A single layer's (frontend | backend | database) deployment target decision.
+ * Produced by DeploymentTargetSelector — consumed by the orchestrator to
+ * resolve provider slugs and service types before calling deployers.
+ */
+export interface TargetDecision {
+  /** Canonical provider name (e.g. "Vercel", "Render", "Neon", "Railway"). */
+  provider: string;
+  /** Human-readable rationale for the selection. */
+  reason: string;
+  /** Confidence tier based on signal quality. */
+  confidence: "high" | "medium" | "low";
+  /**
+   * Provider-specific service type hint.
+   * - Render: "web_service" | "static_site"
+   */
+  serviceType?: string;
+  /**
+   * Provider-specific framework slug for the deployment API.
+   * - Vercel: "nextjs" | "vite" | "create-react-app" | "vue" | …
+   *   Overrides the display-name value sent by the payload generator.
+   */
+  frameworkSlug?: string;
+}
+
+/** Result returned by DeploymentTargetSelector.select(). */
+export interface DeploymentTargetResult {
+  /** Frontend hosting target, or null if no frontend layer detected. */
+  frontend: TargetDecision | null;
+  /** Backend compute target, or null if no backend layer detected. */
+  backend: TargetDecision | null;
+  /** Database target, or null if no database layer detected. */
+  database: TargetDecision | null;
+  /** One-line summary of all three decisions for log output. */
+  selectionSummary: string;
+}
+
 // ─── Provider Results ─────────────────────────────────────────────────────────
 
 export interface ProviderDeployResult {
