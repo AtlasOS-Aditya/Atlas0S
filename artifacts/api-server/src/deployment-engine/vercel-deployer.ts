@@ -38,6 +38,18 @@ interface VercelDeployment {
   readyState: string;
 }
 
+/** Single env var entry returned by GET /v9/projects/{id}/env */
+interface VercelEnvVar {
+  id: string;
+  key: string;
+  type: string;
+  target: string[];
+}
+
+interface VercelEnvListResponse {
+  envs: VercelEnvVar[];
+}
+
 // ─── Options ─────────────────────────────────────────────────────────────────
 
 export interface VercelDeployOptions {
@@ -154,11 +166,34 @@ export class VercelDeployer {
         project = (await getRes.json()) as VercelProject;
         log("info", `Retrieved existing Vercel project (id: ${project.id})`);
 
-        // Upsert env vars for the existing project so the next deployment picks
-        // them up. New vars from the payload that weren't set at creation time
-        // (or that changed) are added/updated here.
+        // ── PATCH 2: Reconcile build settings ──────────────────────────────
+        // Only PATCH when values are explicitly present in opts — never send
+        // undefined/null fields, which would clear Vercel's auto-detected values.
+        const settingsPatch: Record<string, unknown> = {};
+        if (opts.framework)       settingsPatch["framework"]       = opts.framework;
+        if (opts.buildCommand)    settingsPatch["buildCommand"]    = opts.buildCommand;
+        if (opts.outputDirectory) settingsPatch["outputDirectory"] = opts.outputDirectory;
+
+        if (Object.keys(settingsPatch).length > 0) {
+          log("info", `Reconciling project settings (${Object.keys(settingsPatch).join(", ")})...`);
+          const patchRes = await fetch(`${BASE}/v9/projects/${project.id}`, {
+            method: "PATCH",
+            headers: headers(opts.token),
+            body: JSON.stringify(settingsPatch),
+            signal: AbortSignal.timeout(TIMEOUT),
+          });
+          if (patchRes.ok) {
+            log("success", "Project settings updated");
+          } else {
+            log("warning", `Could not reconcile project settings: HTTP ${patchRes.status}`);
+          }
+        }
+
+        // ── PATCH 1: Sync env vars ──────────────────────────────────────────
+        // Two-phase read-then-write: upsertEnvVars first GETs the current list
+        // to determine which keys need PATCH (update) vs POST (add new).
         if (envVarEntries.length > 0) {
-          log("info", `Upserting ${envVarEntries.length} environment variable(s) on existing project...`);
+          log("info", `Syncing ${envVarEntries.length} environment variable(s) on existing project...`);
           await this.upsertEnvVars(opts.token, project.id, envVarEntries, log);
         }
       } else if (!createRes.ok) {
@@ -252,12 +287,15 @@ export class VercelDeployer {
   // ── Private helpers ─────────────────────────────────────────────────────────
 
   /**
-   * Upsert environment variables on an existing Vercel project.
+   * Synchronise environment variables on an existing Vercel project.
    *
-   * Calls POST /v9/projects/{projectId}/env for each variable. Vercel returns
-   * 400 or 409 when a variable with the same key already exists — those are
-   * treated as non-errors (the existing value is preserved). All other errors
-   * are logged as warnings and do not abort the deployment.
+   * LB-004 PATCH 1 — True env var updates (two-phase read-then-write):
+   *   1. GET  /v9/projects/{projectId}/env          — fetch existing vars with internal IDs
+   *   2a. Key found in list → PATCH /v9/projects/{projectId}/env/{envId}  (update value)
+   *   2b. Key absent        → POST  /v9/projects/{projectId}/env           (add new)
+   *
+   * Replaces the previous add-only approach where changed values were silently
+   * skipped on re-deployment, leaving stale Vercel env vars intact.
    */
   private async upsertEnvVars(
     token: string,
@@ -265,37 +303,80 @@ export class VercelDeployer {
     entries: Array<[string, string]>,
     log: (level: DeploymentLogLevel, msg: string) => void,
   ): Promise<void> {
+    // ── 1. Fetch current env vars to resolve PATCH vs POST per key ────────────
+    const existingById = new Map<string, string>(); // key → internal envId
+    try {
+      const listRes = await fetch(`${BASE}/v9/projects/${projectId}/env`, {
+        headers: headers(token),
+        signal: AbortSignal.timeout(TIMEOUT),
+      });
+      if (listRes.ok) {
+        const listBody = (await listRes.json()) as VercelEnvListResponse;
+        for (const env of listBody.envs ?? []) {
+          existingById.set(env.key, env.id);
+        }
+      } else {
+        // Non-fatal: fall back to POST-only; a race-condition 409 is still handled below
+        log("warning", `Could not list existing env vars (HTTP ${listRes.status}) — will attempt to add all`);
+      }
+    } catch {
+      log("warning", "Could not reach env var list endpoint — will attempt to add all");
+    }
+
+    // ── 2. Sync each entry: PATCH if key exists, POST if new ──────────────────
     let added = 0;
-    let skipped = 0;
+    let updated = 0;
+    let failed = 0;
 
     for (const [key, value] of entries) {
+      const envId = existingById.get(key);
       try {
-        const res = await fetch(`${BASE}/v9/projects/${projectId}/env`, {
-          method: "POST",
-          headers: headers(token),
-          body: JSON.stringify({
-            key,
-            value,
-            target: ["production", "preview", "development"],
-            type: "plain",
-          }),
-          signal: AbortSignal.timeout(TIMEOUT),
-        });
-        // 400/409 = already exists (Vercel behaviour varies by API version)
-        if (res.ok) {
-          added++;
-        } else if (res.status === 400 || res.status === 409) {
-          skipped++; // variable already set — existing value preserved
+        if (envId) {
+          // Key exists — PATCH the existing variable with the new value
+          const res = await fetch(`${BASE}/v9/projects/${projectId}/env/${envId}`, {
+            method: "PATCH",
+            headers: headers(token),
+            body: JSON.stringify({ value }),
+            signal: AbortSignal.timeout(TIMEOUT),
+          });
+          if (res.ok) {
+            updated++;
+          } else {
+            log("warning", `Could not update env var "${key}": HTTP ${res.status}`);
+            failed++;
+          }
         } else {
-          log("warning", `Could not set env var "${key}": HTTP ${res.status}`);
+          // Key absent — POST to create
+          const res = await fetch(`${BASE}/v9/projects/${projectId}/env`, {
+            method: "POST",
+            headers: headers(token),
+            body: JSON.stringify({
+              key,
+              value,
+              target: ["production", "preview", "development"],
+              type: "plain",
+            }),
+            signal: AbortSignal.timeout(TIMEOUT),
+          });
+          if (res.ok) {
+            added++;
+          } else if (res.status === 400 || res.status === 409) {
+            // Race condition: key was added between our GET and this POST
+            log("info", `Env var "${key}" set concurrently — skipped`);
+          } else {
+            log("warning", `Could not add env var "${key}": HTTP ${res.status}`);
+            failed++;
+          }
         }
       } catch {
-        log("warning", `Skipped env var "${key}" — network error during upsert`);
+        log("warning", `Skipped env var "${key}" — network error during sync`);
+        failed++;
       }
     }
 
-    if (added > 0)   log("success", `${added} environment variable(s) added to existing project`);
-    if (skipped > 0) log("info",    `${skipped} environment variable(s) already present — skipped`);
+    if (added > 0)   log("success", `${added} environment variable(s) added`);
+    if (updated > 0) log("success", `${updated} environment variable(s) updated`);
+    if (failed > 0)  log("warning", `${failed} environment variable(s) could not be synced`);
   }
 }
 

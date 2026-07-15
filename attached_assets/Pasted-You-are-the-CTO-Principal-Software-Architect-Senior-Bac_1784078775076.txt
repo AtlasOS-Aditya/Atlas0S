@@ -1,0 +1,135 @@
+You are the CTO, Principal Software Architect, Senior Backend Engineer, and QA Lead for Atlas OS.
+
+MISSION: LB-004 — Existing Vercel Project Update Flow (Final Patch)
+
+IMPORTANT
+
+This is an EXISTING production codebase.
+
+Review the existing architecture before making any changes.
+
+LB-002 already implemented:
+
+- Existing project detection
+- Existing project retrieval
+- Environment variable synchronization
+- Deployment trigger
+- Rich deployment metadata
+
+Do NOT redesign the deployment flow.
+
+Do NOT modify the orchestrator.
+
+Do NOT modify deployment payload generation.
+
+Do NOT modify frontend code.
+
+Do NOT create new services.
+
+Reuse the existing VercelDeployer.
+
+-----------------------------------
+
+OBJECTIVE
+
+Complete the remaining two correctness gaps inside the existing-project (409) path.
+
+-----------------------------------
+
+PATCH 1 — True Environment Variable Updates
+
+Current behaviour:
+
+POST /projects/{id}/env
+
+409
+
+↓
+
+Skip
+
+↓
+
+Old value remains forever
+
+Implement:
+
+1. GET existing environment variables.
+
+2. Match by key.
+
+3. Existing key:
+
+PATCH the existing environment variable with the new value.
+
+4. Missing key:
+
+POST new environment variable.
+
+Reuse existing helper methods wherever possible.
+
+Do not duplicate logic.
+
+-----------------------------------
+
+PATCH 2 — Existing Project Settings Reconciliation
+
+When an existing project is detected:
+
+If frameworkSlug
+
+or buildCommand
+
+or outputDirectory
+
+changed,
+
+PATCH the existing Vercel project settings.
+
+Do not PATCH unnecessarily.
+
+Only PATCH when values are present.
+
+-----------------------------------
+
+TESTS
+
+Add focused tests covering:
+
+✓ Existing env var updated
+
+✓ Existing + new env vars together
+
+✓ Build settings updated
+
+✓ No unnecessary PATCH requests
+
+-----------------------------------
+
+CONSTRAINTS
+
+Touch only:
+
+- vercel-deployer.ts
+- vercel-deployer.test.ts
+
+No schema changes.
+
+No API redesign.
+
+No orchestrator changes.
+
+No frontend changes.
+
+No deployment pipeline redesign.
+
+Run:
+
+- typecheck
+- all tests
+
+Summarize:
+
+- exact files changed
+- API calls added
+- tests added
