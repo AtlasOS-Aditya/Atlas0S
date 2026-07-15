@@ -3,6 +3,14 @@ name: Atlas OS Mission 12A.1 — Deployment Plan Generator (Backend)
 description: New StructuredDeploymentPlan domain model, generator, service method, and route added to existing deployment-planner module.
 ---
 
+## LB-002 — Automatic First Vercel Deployment
+- **`types.ts`**: added `DeploymentMeta { projectId?, deploymentId?, deploymentUrl?, deploymentStatus? }`; `ProviderDeployResult` extended with `deploymentMeta?: DeploymentMeta`
+- **`vercel-deployer.ts`** — three changes:
+  1. **Trigger fix**: removed `repoId` from `POST /v13/deployments` gitSource — Vercel resolves the repo from the project's linked `gitRepository`; previously sent `"owner/repo"` string (invalid, Vercel needs numeric ID)
+  2. **Existing project (409) env upsert**: new private `upsertEnvVars()` calls `POST /v9/projects/{projectId}/env` for each payload env var; 400/409 responses treated as non-errors (var already present)
+  3. **Rich metadata**: `deploymentMeta` now returns `projectId`, `deploymentId`, `deploymentUrl`, `deploymentStatus`; trigger failure sets status to `"trigger_failed"` without failing the run
+- **`vercel-deployer.test.ts`**: 10 new vitest tests (53 total across both test files); mock pattern uses `vi.stubGlobal("fetch", vi.fn())` + `mockResolvedValueOnce` chains
+
 ## LB-001 — Smart Deployment Target Selector
 - **New file**: `deployment-engine/deployment-target-selector.ts` — pure deterministic rule engine, no DB/API calls
 - **Class**: `DeploymentTargetSelector` with `select(payload) → DeploymentTargetResult` and `getVercelFrameworkSlug(name) → string | undefined`

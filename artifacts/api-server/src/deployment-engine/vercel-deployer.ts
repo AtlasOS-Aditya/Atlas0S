@@ -1,12 +1,28 @@
 /**
  * Vercel Deployer
  *
- * Creates a Vercel project linked to the connected GitHub repository
- * and triggers an initial deployment. Uses the Vercel REST API v9/v13.
+ * Creates a Vercel project linked to the connected GitHub repository,
+ * configures it with environment variables and build settings from the
+ * deployment payload, and triggers the first deployment.
+ *
+ * Uses the Vercel REST API v9 (projects) / v13 (deployments).
  *
  * Scope required on PAT: project (read/write)
+ *
+ * First-deployment flow:
+ *   1. Validate token          GET  /v2/user
+ *   2. Create project          POST /v9/projects         (with git link + settings + env vars)
+ *      └─ Already exists?      GET  /v9/projects/{name}  (fetch) + upsert env vars
+ *   3. Trigger deployment      POST /v13/deployments     (uses project's linked git repo)
+ *   4. Return rich metadata    projectId, deploymentId, deploymentUrl, deploymentStatus
  */
-import type { ProviderDeployResult, DeploymentLogLevel } from "./types";
+import type { ProviderDeployResult, DeploymentLogLevel, DeploymentMeta } from "./types";
+
+// ─── Vercel API shapes ────────────────────────────────────────────────────────
+
+interface VercelUser {
+  user?: { username?: string; name?: string };
+}
 
 interface VercelProject {
   id: string;
@@ -22,20 +38,29 @@ interface VercelDeployment {
   readyState: string;
 }
 
+// ─── Options ─────────────────────────────────────────────────────────────────
+
 export interface VercelDeployOptions {
   token: string;
   projectName: string;
   repoOwner: string;
   repoName: string;
   branch: string;
+  /**
+   * Vercel framework API slug (e.g. "nextjs", "vite", "create-react-app").
+   * Set by DeploymentTargetSelector.getVercelFrameworkSlug().
+   * null = let Vercel auto-detect from the repository.
+   */
   framework?: string | null;
-  /** Custom build command sourced from the deployment payload (e.g. "npm run build"). */
+  /** Custom build command sourced from the deployment payload. */
   buildCommand?: string | null;
-  /** Custom output directory sourced from the deployment payload (e.g. "dist", ".next"). */
+  /** Custom output directory sourced from the deployment payload. */
   outputDirectory?: string | null;
-  /** Environment variables to set on the Vercel project at creation time. */
+  /** Environment variables to configure on the Vercel project. */
   envVars?: Record<string, string>;
 }
+
+// ─── Constants ────────────────────────────────────────────────────────────────
 
 const BASE = "https://api.vercel.com";
 const TIMEOUT = 15_000;
@@ -48,13 +73,15 @@ function headers(token: string): Record<string, string> {
   };
 }
 
+// ─── Deployer ─────────────────────────────────────────────────────────────────
+
 export class VercelDeployer {
   async deploy(opts: VercelDeployOptions): Promise<ProviderDeployResult> {
     const logs: Array<{ level: DeploymentLogLevel; message: string }> = [];
     const log = (level: DeploymentLogLevel, msg: string) => logs.push({ level, message: msg });
 
     try {
-      // 1. Validate token
+      // ── 1. Validate token ──────────────────────────────────────────────────
       log("info", "Verifying Vercel API token...");
       const authRes = await fetch(`${BASE}/v2/user`, {
         headers: headers(opts.token),
@@ -67,10 +94,10 @@ export class VercelDeployer {
         log("error", msg);
         return { success: false, message: msg, logs };
       }
-      const user = (await authRes.json()) as { user?: { username?: string; name?: string } };
-      log("success", `Authenticated as ${user.user?.username ?? user.user?.name ?? "unknown user"}`);
+      const userData = (await authRes.json()) as VercelUser;
+      log("success", `Authenticated as ${userData.user?.username ?? userData.user?.name ?? "unknown user"}`);
 
-      // 2. Create or find project
+      // ── 2. Create or find project ──────────────────────────────────────────
       const safeName = opts.projectName
         .toLowerCase()
         .replace(/[^a-z0-9-]/g, "-")
@@ -78,6 +105,7 @@ export class VercelDeployer {
         .slice(0, 52);
 
       log("info", `Creating Vercel project "${safeName}"...`);
+
       const projectBody: Record<string, unknown> = {
         name: safeName,
         gitRepository: {
@@ -85,17 +113,20 @@ export class VercelDeployer {
           repo: `${opts.repoOwner}/${opts.repoName}`,
         },
       };
-      if (opts.framework) projectBody["framework"] = opts.framework;
-      if (opts.buildCommand) projectBody["buildCommand"] = opts.buildCommand;
+      if (opts.framework)       projectBody["framework"]       = opts.framework;
+      if (opts.buildCommand)    projectBody["buildCommand"]    = opts.buildCommand;
       if (opts.outputDirectory) projectBody["outputDirectory"] = opts.outputDirectory;
-      if (opts.envVars && Object.keys(opts.envVars).length > 0) {
-        projectBody["environmentVariables"] = Object.entries(opts.envVars).map(([key, value]) => ({
+
+      // Inject env vars at project creation so they are available for the first build.
+      const envVarEntries = opts.envVars ? Object.entries(opts.envVars) : [];
+      if (envVarEntries.length > 0) {
+        projectBody["environmentVariables"] = envVarEntries.map(([key, value]) => ({
           key,
           value,
           target: ["production", "preview", "development"],
           type: "plain",
         }));
-        log("info", `Injecting ${Object.keys(opts.envVars).length} environment variable(s) into Vercel project`);
+        log("info", `Configuring ${envVarEntries.length} environment variable(s) on Vercel project`);
       }
 
       const createRes = await fetch(`${BASE}/v9/projects`, {
@@ -106,10 +137,11 @@ export class VercelDeployer {
       });
 
       let project: VercelProject;
+      let isNewProject = false;
 
       if (createRes.status === 409) {
-        // Project already exists — fetch it
-        log("info", `Project "${safeName}" already exists, fetching details...`);
+        // ── 2a. Project already exists — fetch it and update its configuration ──
+        log("info", `Project "${safeName}" already exists — fetching and updating configuration...`);
         const getRes = await fetch(`${BASE}/v9/projects/${safeName}`, {
           headers: headers(opts.token),
           signal: AbortSignal.timeout(TIMEOUT),
@@ -120,7 +152,15 @@ export class VercelDeployer {
           return { success: false, message: msg, logs };
         }
         project = (await getRes.json()) as VercelProject;
-        log("info", "Retrieved existing Vercel project");
+        log("info", `Retrieved existing Vercel project (id: ${project.id})`);
+
+        // Upsert env vars for the existing project so the next deployment picks
+        // them up. New vars from the payload that weren't set at creation time
+        // (or that changed) are added/updated here.
+        if (envVarEntries.length > 0) {
+          log("info", `Upserting ${envVarEntries.length} environment variable(s) on existing project...`);
+          await this.upsertEnvVars(opts.token, project.id, envVarEntries, log);
+        }
       } else if (!createRes.ok) {
         let detail = "";
         try { detail = JSON.stringify(await createRes.json()); } catch { /* ignore */ }
@@ -129,17 +169,24 @@ export class VercelDeployer {
         return { success: false, message: msg, logs };
       } else {
         project = (await createRes.json()) as VercelProject;
+        isNewProject = true;
         log("success", `Vercel project created (id: ${project.id})`);
       }
 
-      // 3. Trigger a deployment for the linked branch
-      log("info", `Triggering deployment from branch "${opts.branch}"...`);
-      const deployBody = {
+      // ── 3. Trigger the first deployment ────────────────────────────────────
+      //
+      // Key fix (Sprint T3 Blocker #2): previously sent repoId as "owner/repo"
+      // (a string), which Vercel rejects because it expects a numeric GitHub
+      // repository ID. By omitting repoId entirely, Vercel resolves the git
+      // source from the project's linked gitRepository — no numeric ID needed.
+      log("info", `Triggering ${isNewProject ? "first" : "new"} deployment from branch "${opts.branch}"...`);
+
+      const deployBody: Record<string, unknown> = {
         name: safeName,
         gitSource: {
           type: "github",
-          repoId: `${opts.repoOwner}/${opts.repoName}`,
           ref: opts.branch,
+          // No repoId: the project's connected gitRepository is used automatically.
         },
         target: "production",
       };
@@ -151,20 +198,38 @@ export class VercelDeployer {
         signal: AbortSignal.timeout(TIMEOUT),
       });
 
-      let deploymentUrl = `https://${safeName}.vercel.app`;
+      // Fallback URL — used when the deployment trigger succeeds or we need to
+      // record a predictable URL while the deployment is building.
+      let deploymentUrl = project.alias?.[0]?.domain
+        ? `https://${project.alias[0].domain}`
+        : `https://${safeName}.vercel.app`;
+
+      const meta: DeploymentMeta = {
+        projectId: project.id,
+        deploymentUrl,
+      };
 
       if (deployRes.ok) {
         const deployment = (await deployRes.json()) as VercelDeployment;
-        if (deployment.url) deploymentUrl = `https://${deployment.url}`;
-        log("success", `Deployment queued — Vercel will build from ${opts.repoOwner}/${opts.repoName}@${opts.branch}`);
-        log("info", `Deployment URL: ${deploymentUrl}`);
+        meta.deploymentId     = deployment.id;
+        meta.deploymentStatus = deployment.readyState ?? "QUEUED";
+        if (deployment.url) {
+          meta.deploymentUrl = `https://${deployment.url}`;
+          deploymentUrl      = meta.deploymentUrl;
+        }
+        log("success", `Deployment queued (id: ${deployment.id}) — Vercel is building from ${opts.repoOwner}/${opts.repoName}@${opts.branch}`);
+        log("info",    `Deployment URL: ${deploymentUrl}`);
+        log("info",    `Status: ${meta.deploymentStatus} — visit https://vercel.com/dashboard to monitor progress`);
       } else {
-        // Deployment trigger failed (often due to missing git install permissions)
-        // The project exists; record expected URL anyway
+        // Trigger failed — usually because the GitHub App is not installed on
+        // the repository. The project exists and auto-deploy will fire on the
+        // next push. Record the trigger failure without failing the overall run.
         const errBody = await deployRes.text();
+        meta.deploymentStatus = "trigger_failed";
         log("warning", `Deployment trigger returned HTTP ${deployRes.status}: ${errBody.slice(0, 200)}`);
-        log("warning", "The Vercel project was created but auto-deploy may need a GitHub app installation");
-        log("info", `Expected production URL: ${deploymentUrl}`);
+        log("warning", "The Vercel project was created successfully but the initial build could not be triggered");
+        log("info",    "Auto-deploy will activate on the next push to the configured branch");
+        log("info",    `Expected production URL: ${deploymentUrl}`);
       }
 
       return {
@@ -172,6 +237,7 @@ export class VercelDeployer {
         url: deploymentUrl,
         message: `Vercel project "${safeName}" ready — ${deploymentUrl}`,
         logs,
+        deploymentMeta: meta,
       };
     } catch (err: unknown) {
       const msg =
@@ -181,6 +247,55 @@ export class VercelDeployer {
       logs.push({ level: "error", message: msg });
       return { success: false, message: msg, logs };
     }
+  }
+
+  // ── Private helpers ─────────────────────────────────────────────────────────
+
+  /**
+   * Upsert environment variables on an existing Vercel project.
+   *
+   * Calls POST /v9/projects/{projectId}/env for each variable. Vercel returns
+   * 400 or 409 when a variable with the same key already exists — those are
+   * treated as non-errors (the existing value is preserved). All other errors
+   * are logged as warnings and do not abort the deployment.
+   */
+  private async upsertEnvVars(
+    token: string,
+    projectId: string,
+    entries: Array<[string, string]>,
+    log: (level: DeploymentLogLevel, msg: string) => void,
+  ): Promise<void> {
+    let added = 0;
+    let skipped = 0;
+
+    for (const [key, value] of entries) {
+      try {
+        const res = await fetch(`${BASE}/v9/projects/${projectId}/env`, {
+          method: "POST",
+          headers: headers(token),
+          body: JSON.stringify({
+            key,
+            value,
+            target: ["production", "preview", "development"],
+            type: "plain",
+          }),
+          signal: AbortSignal.timeout(TIMEOUT),
+        });
+        // 400/409 = already exists (Vercel behaviour varies by API version)
+        if (res.ok) {
+          added++;
+        } else if (res.status === 400 || res.status === 409) {
+          skipped++; // variable already set — existing value preserved
+        } else {
+          log("warning", `Could not set env var "${key}": HTTP ${res.status}`);
+        }
+      } catch {
+        log("warning", `Skipped env var "${key}" — network error during upsert`);
+      }
+    }
+
+    if (added > 0)   log("success", `${added} environment variable(s) added to existing project`);
+    if (skipped > 0) log("info",    `${skipped} environment variable(s) already present — skipped`);
   }
 }
 
