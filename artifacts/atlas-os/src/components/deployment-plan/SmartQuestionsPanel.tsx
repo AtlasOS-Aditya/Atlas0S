@@ -158,17 +158,12 @@ function QuestionCard({
 
 interface Props {
   projectId: string;
+  answers: Record<string, string>;
+  onAnswerChange: (id: string, value: string) => void;
 }
 
-export function SmartQuestionsPanel({ projectId }: Props) {
+export function SmartQuestionsPanel({ projectId, answers, onAnswerChange }: Props) {
   const { data: questions, isLoading, error } = useSmartQuestions(projectId);
-
-  // Local answer state — keyed by question id
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-
-  const handleChange = (id: string, value: string) => {
-    setAnswers((prev) => ({ ...prev, [id]: value }));
-  };
 
   // ── Loading ────────────────────────────────────────────────────────────────
   if (isLoading) {
@@ -270,7 +265,7 @@ export function SmartQuestionsPanel({ projectId }: Props) {
                 key={q.id}
                 question={q}
                 answer={answers[q.id] ?? ""}
-                onChange={handleChange}
+                onChange={onAnswerChange}
               />
             ))}
           </div>

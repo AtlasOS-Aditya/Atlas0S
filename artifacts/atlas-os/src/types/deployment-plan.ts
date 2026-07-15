@@ -246,6 +246,46 @@ export const SMART_QUESTION_CATEGORY_LABELS: Record<SmartQuestionCategory, strin
   provider_selection: "Provider Selection",
 };
 
+// ─── M-012A.4 Deployment Payload ──────────────────────────────────────────────
+
+export type DeploymentPayloadStatus = "READY" | "INCOMPLETE";
+
+export interface DeploymentPayload {
+  status: DeploymentPayloadStatus;
+  missingRequirements: string[];
+  project: {
+    name: string;
+    type: string;
+    packageManager: string;
+  };
+  frontend: {
+    framework: string;
+    provider: string;
+    buildCommand: string;
+    outputDirectory: string;
+  };
+  backend: {
+    runtime: string;
+    framework: string;
+    provider: string;
+    startCommand: string;
+    port: string;
+  };
+  database: {
+    provider: string;
+    orm: string;
+    migrationTool: string;
+  };
+  environment: Record<string, string>;
+  deploymentOrder: string[];
+  metadata: {
+    generatedAt: string;
+    payloadVersion: string;
+    confidence: number;
+    projectId: string;
+  };
+}
+
 // ─── UI Helpers ───────────────────────────────────────────────────────────────
 
 export const ROLE_LABELS: Record<ProviderRole, string> = {

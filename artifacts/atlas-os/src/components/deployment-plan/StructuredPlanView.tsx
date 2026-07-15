@@ -7,6 +7,7 @@
  * Reuses existing Atlas OS design primitives: Card, Badge, Progress,
  * Skeleton, Separator. No deployment actions — visualisation only.
  */
+import { useState, useMemo } from "react";
 import { RefreshCw, Layers, Globe, Server, Database, KeyRound, ListOrdered, BarChart3, Rocket } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +16,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { useStructuredPlan, useRefreshStructuredPlan } from "@/hooks/use-structured-plan";
+import { useSmartQuestions } from "@/hooks/use-smart-questions";
+import { generateDeploymentPayload } from "@/lib/deployment-payload-generator";
 import { SmartQuestionsPanel } from "./SmartQuestionsPanel";
+import { DeploymentPayloadPanel } from "./DeploymentPayloadPanel";
 import type {
   StructuredDeploymentPlan,
   StructuredProviderOption,
@@ -160,6 +164,25 @@ function PlanContent({
   onRefresh: () => void;
 }) {
   const { frontend, backend, database, environment, deploymentSequence, providerRecommendations, confidence, summary } = plan;
+
+  // ── Lifted answer state — shared by SmartQuestionsPanel and DeploymentPayloadPanel ──
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const handleAnswerChange = (id: string, value: string) =>
+    setAnswers((prev) => ({ ...prev, [id]: value }));
+
+  // Fetch questions here so payload can be computed without a second network call
+  const { data: questions = [] } = useSmartQuestions(plan.projectId);
+
+  // Recompute only when plan, questions, or answers change
+  const payload = useMemo(
+    () => generateDeploymentPayload(plan, questions, answers),
+    [plan, questions, answers],
+  );
+
+  const answeredCount = useMemo(
+    () => Object.values(answers).filter((v) => v.trim() !== "").length,
+    [answers],
+  );
 
   return (
     <div className="space-y-4">
@@ -364,7 +387,18 @@ function PlanContent({
       </SectionCard>
 
       {/* ── Smart Questions ───────────────────────────────────────────────────── */}
-      <SmartQuestionsPanel projectId={plan.projectId} />
+      <SmartQuestionsPanel
+        projectId={plan.projectId}
+        answers={answers}
+        onAnswerChange={handleAnswerChange}
+      />
+
+      {/* ── Deployment Payload ───────────────────────────────────────────────── */}
+      <DeploymentPayloadPanel
+        payload={payload}
+        totalQuestions={questions.length}
+        answeredQuestions={answeredCount}
+      />
     </div>
   );
 }
