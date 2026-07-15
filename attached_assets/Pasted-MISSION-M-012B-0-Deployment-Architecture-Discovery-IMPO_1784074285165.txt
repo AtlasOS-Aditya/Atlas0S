@@ -1,0 +1,106 @@
+MISSION: M-012B.0 — Deployment Architecture Discovery
+
+IMPORTANT
+
+DO NOT WRITE ANY CODE.
+
+DO NOT MODIFY ANY FILES.
+
+DO NOT CREATE ANY FILES.
+
+DO NOT REFACTOR ANYTHING.
+
+Your ONLY task is to inspect the existing Atlas OS codebase and produce a technical report.
+
+====================================================
+
+Search the entire project for:
+
+- Deployment Engine
+- Deployment Service
+- Deployment Planner
+- One Click Deployment
+- DeploymentRunService
+- Credential Vault
+- Repository Connector
+- Provider Intelligence
+- Provider APIs
+- Vercel integration
+- Render integration
+- Existing deployment routes
+- Existing deployment models
+- Existing deployment UI
+- Deployment status tracking
+- Deployment logs
+
+====================================================
+
+Produce a report with the following sections:
+
+1. Existing Deployment Architecture
+
+- What deployment modules already exist?
+- What is each responsible for?
+
+2. Reusable Components
+
+List every existing component/service that can be reused.
+
+3. Credential Flow
+
+Explain exactly how credentials currently flow through the application.
+
+4. Deployment Flow
+
+Describe the current deployment flow from Upload → Live URL.
+
+Highlight where the flow currently stops.
+
+5. Provider Support
+
+For each provider found:
+
+- Vercel
+- Render
+- Railway
+- Netlify
+- Cloudflare
+
+State:
+
+- already implemented
+- partially implemented
+- placeholder
+- not implemented
+
+6. Existing API Routes
+
+List every deployment-related API endpoint.
+
+7. Existing UI
+
+List every deployment-related page, component, modal, and tab.
+
+8. Duplicate Logic
+
+Identify any duplicated deployment-related logic that should be consolidated before M-012B.
+
+9. Minimal Vercel Integration Plan
+
+Without writing code, explain the smallest number of files that would need to change to support a real Vercel deployment using the existing architecture.
+
+10. Risks
+
+Identify any architectural risks or blockers before implementing deployment.
+
+====================================================
+
+Rules
+
+- DO NOT propose a redesign.
+- DO NOT invent new architecture.
+- Reuse existing modules wherever possible.
+- Keep recommendations practical and minimal.
+- Return ONLY the report.
+
+DO NOT MODIFY THE REPOSITORY.
