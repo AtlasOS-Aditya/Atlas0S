@@ -1,4 +1,4 @@
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and, inArray, lt } from "drizzle-orm";
 import { v4 as uuidv4 } from "uuid";
 import { db } from "@workspace/db";
 import { deploymentRuns } from "@workspace/db/schema";
@@ -69,6 +69,31 @@ export class DeploymentRunRepository {
       .select()
       .from(deploymentRuns)
       .orderBy(desc(deploymentRuns.triggeredAt));
+    return rows.map(rowToRun);
+  }
+
+  /**
+   * Find deployment runs in a non-terminal in-progress state whose
+   * updated_at is older than the given cutoff date.
+   *
+   * Used by orphan recovery on startup (C-002) to detect runs that were
+   * interrupted by a server restart and never reached a terminal state.
+   */
+  async findOrphaned(olderThan: Date): Promise<DeploymentRun[]> {
+    const rows = await db
+      .select()
+      .from(deploymentRuns)
+      .where(
+        and(
+          inArray(deploymentRuns.status, [
+            "preparing",
+            "deploying_frontend",
+            "deploying_backend",
+            "connecting_database",
+          ]),
+          lt(deploymentRuns.updatedAt, olderThan),
+        ),
+      );
     return rows.map(rowToRun);
   }
 

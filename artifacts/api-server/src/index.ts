@@ -1,6 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { validateStartupEnv, EnvValidationError } from "./lib/startup-env";
+import { recoverOrphanedRuns } from "./deployment-engine/orphan-recovery";
 import { pluginLoader } from "./plugins/loader/plugin-loader";
 import { localStoragePlugin } from "./plugins/implementations/local-storage-plugin";
 import { eventBus } from "./core/events/event-bus";
@@ -93,6 +94,11 @@ const server = app.listen(port, async (err?: Error) => {
     logger.error({ err }, "Error listening on port");
     process.exit(1);
   }
+
+  // ── Recover any deployment runs orphaned by a previous server restart ──────
+  // Runs before plugin init and the server-ready log so the database is clean
+  // before any new requests can trigger new deployments.
+  await recoverOrphanedRuns();
 
   // Initialize all registered plugins after the server is bound
   await pluginLoader.initializeAll();
