@@ -1,38 +1,96 @@
 /**
  * Neon Connector
  *
- * Validates a Neon API key and returns the primary project's
- * connection string so it can be recorded as the database URL.
+ * Provisions or reconnects to a Neon PostgreSQL project and returns a REAL
+ * connection URI obtained from the Neon API. No synthetic or placeholder URIs.
  *
- * Does NOT provision a new database — connects to an existing one.
+ * Flow:
+ *   1. GET  /v2/projects          — list existing projects, search by normalized name
+ *   2a. Match found  → GET  /v2/projects/{id}/connection_uri  → real URI
+ *   2b. No match     → POST /v2/projects                      → extract URI from creation body
+ *                       If creation body has no URI            → GET /v2/projects/{id}/connection_uri
+ *   3. If a real URI still cannot be obtained → return success:false with an actionable error
+ *
+ * LB-003 changes from original implementation:
+ *   - Added `projectName` option: used to name/match the Neon project
+ *   - Implements list-or-create instead of blindly picking projects[0]
+ *   - Fetches real connection_uri via dedicated endpoint (list endpoint omits it)
+ *   - Removed ALL synthetic URI fallbacks (neon://... and placeholder user:password@...)
+ *   - Returns success:false with actionable message when URI cannot be obtained
  */
 import type { ProviderDeployResult, DeploymentLogLevel } from "./types";
+
+// ─── Neon API response shapes ─────────────────────────────────────────────────
 
 interface NeonProject {
   id: string;
   name: string;
-  connection_uri?: string;
   proxy_host?: string;
 }
 
-interface NeonProjectsResponse {
+interface NeonProjectsListResponse {
   projects: NeonProject[];
 }
 
-export interface NeonConnectOptions {
-  token: string;
+interface NeonConnectionUriItem {
+  connection_uri: string;
 }
 
-const BASE = "https://console.neon.tech/api/v2";
-const TIMEOUT = 12_000;
+interface NeonCreateProjectResponse {
+  project: NeonProject;
+  /** Included in POST /v2/projects response; absent from GET /v2/projects list. */
+  connection_uris?: NeonConnectionUriItem[];
+}
+
+interface NeonConnectionUriResponse {
+  /** The real connection URI — field name from GET /v2/projects/{id}/connection_uri */
+  uri?: string;
+}
+
+// ─── Options ─────────────────────────────────────────────────────────────────
+
+export interface NeonConnectOptions {
+  token: string;
+  /**
+   * Atlas project name used to find or create the matching Neon project.
+   * Normalized to "atlas-{lowercase-with-hyphens}" and capped at 63 characters.
+   * Omitting this field uses the default name "atlas-database".
+   */
+  projectName?: string;
+}
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+
+const BASE             = "https://console.neon.tech/api/v2";
+const TIMEOUT          = 12_000;  // ms — for list and connection_uri calls
+const PROVISION_TIMEOUT = 30_000; // ms — project creation can take ~10-15s
+
+/** Default database and role Neon creates for every new project. */
+const DEFAULT_DATABASE = "neondb";
+const DEFAULT_ROLE     = "neondb_owner";
 
 function headers(token: string): Record<string, string> {
   return {
     Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json",
     Accept: "application/json",
     "User-Agent": "Atlas-OS/1.0",
   };
 }
+
+/**
+ * Normalize a project name to "atlas-{lowercase-with-hyphens}" form.
+ * Mirrors the naming convention used by the Vercel and Render deployers.
+ */
+export function normalizeName(name: string): string {
+  const base = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return `atlas-${base}`.slice(0, 63);
+}
+
+// ─── Connector ────────────────────────────────────────────────────────────────
 
 export class NeonConnector {
   async connect(opts: NeonConnectOptions): Promise<ProviderDeployResult> {
@@ -40,63 +98,143 @@ export class NeonConnector {
     const log = (level: DeploymentLogLevel, msg: string) => logs.push({ level, message: msg });
 
     try {
-      log("info", "Verifying Neon API key...");
-      const res = await fetch(`${BASE}/projects?limit=10`, {
+      const safeName = normalizeName(opts.projectName ?? "database");
+
+      // ── 1. List existing projects ────────────────────────────────────────────
+      log("info", `Looking up Neon projects for "${safeName}"...`);
+
+      const listRes = await fetch(`${BASE}/projects?limit=100`, {
         headers: headers(opts.token),
         signal: AbortSignal.timeout(TIMEOUT),
       });
 
-      if (!res.ok) {
-        const msg = res.status === 401
-          ? "Neon API key is invalid — check your credential in the Vault"
-          : res.status === 403
-          ? "Neon API key lacks required permissions"
-          : `Neon API returned HTTP ${res.status}`;
+      if (!listRes.ok) {
+        const msg =
+          listRes.status === 401 ? "Neon API key is invalid or expired — check your credential in the Vault" :
+          listRes.status === 403 ? "Neon API key lacks required permissions — use a personal or organization-scoped key" :
+          `Neon API returned HTTP ${listRes.status}`;
         log("error", msg);
         return { success: false, message: msg, logs };
       }
 
-      const body = (await res.json()) as NeonProjectsResponse;
-      const projects = body.projects ?? [];
+      const listBody = (await listRes.json()) as NeonProjectsListResponse;
+      const projects = listBody.projects ?? [];
 
-      if (projects.length === 0) {
-        const msg = "No Neon projects found — create a project in the Neon console first";
-        log("warning", msg);
+      // ── 2. Search for existing project by name ──────────────────────────────
+      // We control the naming convention (atlas-{normalized}), so exact string
+      // comparison is correct. Using normalizeName(p.name) would double-prefix
+      // already-stored names ("atlas-myapp" → "atlas-atlas-myapp") causing misses.
+      const existing = projects.find((p) => p.name === safeName);
+
+      let projectId: string;
+      let connectionUri: string | undefined;
+
+      if (existing) {
+        // ── 2a. Project already exists ────────────────────────────────────────
+        log("info", `Found existing Neon project "${existing.name}" (id: ${existing.id})`);
+        projectId = existing.id;
+
+        // The list endpoint does not return connection_uri; use the dedicated endpoint.
+        connectionUri = await this.fetchConnectionUri(opts.token, projectId, log);
+      } else {
+        // ── 2b. No matching project — provision a new one ─────────────────────
+        log("info", `No matching Neon project found — provisioning "${safeName}"...`);
+
+        const createRes = await fetch(`${BASE}/projects`, {
+          method: "POST",
+          headers: headers(opts.token),
+          body: JSON.stringify({ project: { name: safeName, pg_version: 16 } }),
+          signal: AbortSignal.timeout(PROVISION_TIMEOUT),
+        });
+
+        if (!createRes.ok) {
+          let detail = "";
+          try { detail = ` — ${JSON.stringify(await createRes.json())}`; } catch { /* ignore */ }
+          const msg =
+            createRes.status === 402
+              ? "Neon free tier project limit reached — upgrade your Neon account or connect an existing project manually (HTTP 402)"
+              : `Failed to provision Neon project: HTTP ${createRes.status}${detail}`;
+          log("error", msg);
+          return { success: false, message: msg, logs };
+        }
+
+        const createBody = (await createRes.json()) as NeonCreateProjectResponse;
+        projectId = createBody.project.id;
+        log("success", `Neon project "${safeName}" provisioned (id: ${projectId})`);
+
+        // The POST /v2/projects response includes connection_uris — most reliable source.
+        connectionUri = createBody.connection_uris?.[0]?.connection_uri;
+
+        if (!connectionUri) {
+          // Edge case: creation body omitted connection_uris — fall back to dedicated endpoint.
+          log("info", "Fetching connection URI from project endpoint...");
+          connectionUri = await this.fetchConnectionUri(opts.token, projectId, log);
+        }
+      }
+
+      // ── 3. Require a real URI — no synthetic fallbacks ───────────────────────
+      if (!connectionUri) {
+        const msg =
+          "Neon project is ready but a connection URI could not be obtained. " +
+          "Visit the Neon console to copy the connection string and set DATABASE_URL in your app.";
+        log("error", msg);
         return { success: false, message: msg, logs };
       }
 
-      log("success", `Found ${projects.length} Neon project(s)`);
-
-      // Use the first project
-      const primary = projects[0];
-      log("info", `Connecting to project "${primary.name}" (id: ${primary.id})`);
-
-      // Build a representative connection string
-      let dbUrl = primary.connection_uri;
-      if (!dbUrl && primary.proxy_host) {
-        dbUrl = `postgresql://user:password@${primary.proxy_host}/${primary.id}`;
-      }
-      if (!dbUrl) {
-        dbUrl = `neon://project:${primary.id}`;
-      }
-
-      log("success", `Database connected: ${primary.name}`);
-      log("info", "Connection string recorded — set DATABASE_URL in your app environment variables");
-      log("warning", "Remember: Neon auto-scaling may have cold-start delays on the free tier");
+      log("success", `Connection URI obtained for project "${safeName}"`);
+      log("info", "Set DATABASE_URL in your app environment to the connection string");
+      log("warning", "Neon auto-scaling may have cold-start delays on the free tier");
 
       return {
         success: true,
-        url: dbUrl,
-        message: `Neon project "${primary.name}" connected`,
+        url: connectionUri,
+        message: `Neon project "${safeName}" connected`,
         logs,
       };
     } catch (err: unknown) {
       const msg =
         err instanceof Error && err.name === "TimeoutError"
-          ? "Neon API timed out — check your network or try again"
+          ? "Neon API timed out — provisioning may still be in progress; check the Neon console"
           : `Neon connection failed: ${err instanceof Error ? err.message : String(err)}`;
       logs.push({ level: "error", message: msg });
       return { success: false, message: msg, logs };
+    }
+  }
+
+  // ── Private helpers ─────────────────────────────────────────────────────────
+
+  /**
+   * Fetch a real PostgreSQL connection URI via the Neon dedicated endpoint.
+   *
+   * Uses Neon's default role (neondb_owner) and database (neondb), which are
+   * created automatically for every Neon project provisioned by Atlas or the console.
+   *
+   * Returns undefined — not throws — on failure so the caller can handle it
+   * as a success:false result rather than an exception.
+   */
+  private async fetchConnectionUri(
+    token: string,
+    projectId: string,
+    log: (level: DeploymentLogLevel, msg: string) => void,
+  ): Promise<string | undefined> {
+    try {
+      const params = new URLSearchParams({
+        role_name:     DEFAULT_ROLE,
+        database_name: DEFAULT_DATABASE,
+      });
+      const res = await fetch(`${BASE}/projects/${projectId}/connection_uri?${params}`, {
+        headers: headers(token),
+        signal: AbortSignal.timeout(TIMEOUT),
+      });
+      if (!res.ok) {
+        log("warning", `Connection URI endpoint returned HTTP ${res.status} — project may still be initializing`);
+        return undefined;
+      }
+      const body = (await res.json()) as NeonConnectionUriResponse;
+      return body.uri ?? undefined;
+    } catch {
+      log("warning", "Could not reach connection URI endpoint — project may still be initializing");
+      return undefined;
     }
   }
 }

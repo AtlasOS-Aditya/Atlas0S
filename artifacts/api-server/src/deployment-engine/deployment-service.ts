@@ -2,7 +2,7 @@ import { logger } from "../lib/logger";
 import { deploymentRunRepository } from "./deployment-run-repository";
 import { deploymentLogRepository } from "./deployment-log-repository";
 import { deploymentOrchestrator } from "./deployment-orchestrator";
-import type { DeploymentRun, DeploymentLog, StartDeploymentInput } from "./types";
+import type { DeploymentRun, DeploymentLog, StartDeploymentInput, DeploymentPayloadInput } from "./types";
 
 export class DeploymentService {
   private static instance: DeploymentService;
@@ -59,8 +59,14 @@ export class DeploymentService {
     const original = await deploymentRunRepository.findById(id);
     if (!original) return null;
 
-    // Retry by starting a fresh run with the same project/plan
-    return this.start({ projectId: original.projectId, planId: original.planId });
+    // Restore the original deployment payload from metadata so the retried run
+    // has the same context: build commands, env vars, provider selections,
+    // and database provider detected at the time the original run was started.
+    // Without this, STEP 4 would have no database context and targetResult.database
+    // would be null, causing the Neon step to be skipped on every retry.
+    const payload = (original.metadata?.payload ?? undefined) as DeploymentPayloadInput | undefined;
+
+    return this.start({ projectId: original.projectId, planId: original.planId, payload });
   }
 }
 
