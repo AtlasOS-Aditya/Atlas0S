@@ -29,6 +29,12 @@ export interface VercelDeployOptions {
   repoName: string;
   branch: string;
   framework?: string | null;
+  /** Custom build command sourced from the deployment payload (e.g. "npm run build"). */
+  buildCommand?: string | null;
+  /** Custom output directory sourced from the deployment payload (e.g. "dist", ".next"). */
+  outputDirectory?: string | null;
+  /** Environment variables to set on the Vercel project at creation time. */
+  envVars?: Record<string, string>;
 }
 
 const BASE = "https://api.vercel.com";
@@ -80,6 +86,17 @@ export class VercelDeployer {
         },
       };
       if (opts.framework) projectBody["framework"] = opts.framework;
+      if (opts.buildCommand) projectBody["buildCommand"] = opts.buildCommand;
+      if (opts.outputDirectory) projectBody["outputDirectory"] = opts.outputDirectory;
+      if (opts.envVars && Object.keys(opts.envVars).length > 0) {
+        projectBody["environmentVariables"] = Object.entries(opts.envVars).map(([key, value]) => ({
+          key,
+          value,
+          target: ["production", "preview", "development"],
+          type: "plain",
+        }));
+        log("info", `Injecting ${Object.keys(opts.envVars).length} environment variable(s) into Vercel project`);
+      }
 
       const createRes = await fetch(`${BASE}/v9/projects`, {
         method: "POST",

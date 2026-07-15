@@ -29,7 +29,11 @@ export interface RenderDeployOptions {
   projectName: string;
   repoUrl: string;
   branch: string;
+  /** Custom build command sourced from the deployment payload. Falls back to "npm install && npm run build". */
+  buildCommand?: string | null;
   startCommand?: string | null;
+  /** Environment variables to set on the Render service at creation time. */
+  envVars?: Record<string, string>;
 }
 
 const BASE = "https://api.render.com/v1";
@@ -93,10 +97,14 @@ export class RenderDeployer {
           env: "node",
           region: "oregon",
           plan: "free",
-          buildCommand: "npm install && npm run build",
+          buildCommand: opts.buildCommand ?? "npm install && npm run build",
           startCommand: opts.startCommand ?? "npm start",
         },
       };
+      if (opts.envVars && Object.keys(opts.envVars).length > 0) {
+        serviceBody["envVars"] = Object.entries(opts.envVars).map(([key, value]) => ({ key, value }));
+        log("info", `Injecting ${Object.keys(opts.envVars).length} environment variable(s) into Render service`);
+      }
 
       const createRes = await fetch(`${BASE}/services`, {
         method: "POST",

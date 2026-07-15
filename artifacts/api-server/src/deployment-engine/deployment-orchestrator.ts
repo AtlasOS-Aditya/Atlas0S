@@ -161,7 +161,7 @@ export class DeploymentOrchestrator {
 
     await log(runId, "validate", "success", "Validation complete — starting deployment pipeline");
 
-    // Log payload receipt so future sprint tasks can consume it from logs/metadata.
+    // Log payload receipt and extract resolved values for the deployers.
     if (payload) {
       await log(runId, "validate", "info",
         `Deployment payload received — status: ${payload.status}` +
@@ -176,6 +176,28 @@ export class DeploymentOrchestrator {
         `confidence=${payload.metadata.confidence}%`,
       );
     }
+
+    // ── Extract resolved payload values for provider deployers ───────────────
+    // Values of "UNKNOWN", "DETECTED", or "N/A" are sentinels — not passed to providers.
+    const isSentinel = (v: string | undefined): boolean =>
+      !v || v === "UNKNOWN" || v === "DETECTED" || v === "N/A";
+    const resolved = (v: string | undefined): string | undefined =>
+      isSentinel(v) ? undefined : v;
+
+    const payloadFrontendBuildCmd  = resolved(payload?.frontend.buildCommand);
+    const payloadFrontendOutputDir = resolved(payload?.frontend.outputDirectory);
+    const payloadFrontendFramework = resolved(payload?.frontend.framework);
+    const payloadBackendStartCmd   = resolved(payload?.backend.startCommand);
+
+    // Only pass env vars whose values are actual strings (not sentinels).
+    const payloadEnvVars: Record<string, string> | undefined = payload
+      ? (() => {
+          const filtered = Object.fromEntries(
+            Object.entries(payload.environment).filter(([, v]) => !isSentinel(v)),
+          );
+          return Object.keys(filtered).length > 0 ? filtered : undefined;
+        })()
+      : undefined;
 
     // ── STEP 2: Deploy Frontend (Vercel) ─────────────────────────────────────
 
@@ -195,6 +217,10 @@ export class DeploymentOrchestrator {
           repoOwner: repoOwner ?? "unknown",
           repoName: repoName ?? projectName,
           branch,
+          framework: payloadFrontendFramework,
+          buildCommand: payloadFrontendBuildCmd,
+          outputDirectory: payloadFrontendOutputDir,
+          envVars: payloadEnvVars,
         });
       } catch (err: unknown) {
         vercelResult = {
@@ -231,6 +257,8 @@ export class DeploymentOrchestrator {
           projectName,
           repoUrl: repoUrl ?? `https://github.com/${repoOwner ?? "unknown"}/${repoName ?? projectName}`,
           branch,
+          startCommand: payloadBackendStartCmd,
+          envVars: payloadEnvVars,
         });
       } catch (err: unknown) {
         renderResult = {
