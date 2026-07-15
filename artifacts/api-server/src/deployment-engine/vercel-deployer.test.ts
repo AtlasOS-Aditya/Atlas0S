@@ -411,7 +411,11 @@ describe("VercelDeployer.deploy()", () => {
 
   it("network timeout — returns success:false with timeout message", async () => {
     const timeoutErr = Object.assign(new Error("The operation was aborted"), { name: "TimeoutError" });
-    fetchMock.mockRejectedValueOnce(timeoutErr);
+    // retryFetch retries up to MAX_ATTEMPTS (3) times on TimeoutError — all must throw
+    fetchMock
+      .mockRejectedValueOnce(timeoutErr)
+      .mockRejectedValueOnce(timeoutErr)
+      .mockRejectedValueOnce(timeoutErr);
 
     const deployer = new VercelDeployer();
     const result = await deployer.deploy(BASE_OPTS);

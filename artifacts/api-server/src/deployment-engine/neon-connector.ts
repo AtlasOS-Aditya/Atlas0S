@@ -19,6 +19,7 @@
  *   - Returns success:false with actionable message when URI cannot be obtained
  */
 import type { ProviderDeployResult, DeploymentLogLevel } from "./types";
+import { retryFetch } from "./provider-retry";
 
 // ─── Neon API response shapes ─────────────────────────────────────────────────
 
@@ -96,6 +97,10 @@ export class NeonConnector {
   async connect(opts: NeonConnectOptions): Promise<ProviderDeployResult> {
     const logs: Array<{ level: DeploymentLogLevel; message: string }> = [];
     const log = (level: DeploymentLogLevel, msg: string) => logs.push({ level, message: msg });
+    const warn = (msg: string) => log("warning", msg);
+    /** retryFetch pre-bound to this connector's provider label and log channel. */
+    const rf = (url: string, init: Omit<RequestInit, "signal">, ms = TIMEOUT) =>
+      retryFetch(url, init, { provider: "Neon", warn, timeoutMs: ms });
 
     try {
       const safeName = normalizeName(opts.projectName ?? "database");
@@ -103,9 +108,8 @@ export class NeonConnector {
       // ── 1. List existing projects ────────────────────────────────────────────
       log("info", `Looking up Neon projects for "${safeName}"...`);
 
-      const listRes = await fetch(`${BASE}/projects?limit=100`, {
+      const listRes = await rf(`${BASE}/projects?limit=100`, {
         headers: headers(opts.token),
-        signal: AbortSignal.timeout(TIMEOUT),
       });
 
       if (!listRes.ok) {
@@ -140,12 +144,11 @@ export class NeonConnector {
         // ── 2b. No matching project — provision a new one ─────────────────────
         log("info", `No matching Neon project found — provisioning "${safeName}"...`);
 
-        const createRes = await fetch(`${BASE}/projects`, {
+        const createRes = await rf(`${BASE}/projects`, {
           method: "POST",
           headers: headers(opts.token),
           body: JSON.stringify({ project: { name: safeName, pg_version: 16 } }),
-          signal: AbortSignal.timeout(PROVISION_TIMEOUT),
-        });
+        }, PROVISION_TIMEOUT);
 
         if (!createRes.ok) {
           let detail = "";
@@ -217,14 +220,16 @@ export class NeonConnector {
     projectId: string,
     log: (level: DeploymentLogLevel, msg: string) => void,
   ): Promise<string | undefined> {
+    const warn = (msg: string) => log("warning", msg);
+    const rf = (url: string, init: Omit<RequestInit, "signal">) =>
+      retryFetch(url, init, { provider: "Neon", warn, timeoutMs: TIMEOUT });
     try {
       const params = new URLSearchParams({
         role_name:     DEFAULT_ROLE,
         database_name: DEFAULT_DATABASE,
       });
-      const res = await fetch(`${BASE}/projects/${projectId}/connection_uri?${params}`, {
+      const res = await rf(`${BASE}/projects/${projectId}/connection_uri?${params}`, {
         headers: headers(token),
-        signal: AbortSignal.timeout(TIMEOUT),
       });
       if (!res.ok) {
         log("warning", `Connection URI endpoint returned HTTP ${res.status} — project may still be initializing`);
