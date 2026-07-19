@@ -20,9 +20,14 @@ const FRAMEWORK_RULES: FrameworkRule[] = [
   { name: "Astro",        files: ["astro.config.js","astro.config.ts","astro.config.mjs"],deps: ["astro"],    confidence: "high" },
   { name: "Remix",        files: ["remix.config.js","remix.config.ts"],                deps: ["@remix-run/react","@remix-run/node"], confidence: "high" },
   { name: "SvelteKit",    files: ["svelte.config.js","svelte.config.ts"],              deps: ["@sveltejs/kit"],confidence: "high" },
+  // Build tools (check before bare UI frameworks so vite.config.ts doesn't
+  // falsely trigger Vue — Vite is used by React, Vue, Svelte, Solid, and more)
+  { name: "Vite",         files: ["vite.config.ts","vite.config.js"],                  deps: ["vite"],        confidence: "high" },
   // UI frameworks
   { name: "React",        deps: ["react","react-dom"],                                                        confidence: "high" },
-  { name: "Vue",          deps: ["vue","@vue/core"],                                   files: ["vue.config.js","vite.config.ts"], confidence: "medium" },
+  // Vue uses vue.config.js (Vue CLI) or the "vue" dep — NOT vite.config.ts, which
+  // is also used by React+Vite and many other frameworks (BUG-001 fix)
+  { name: "Vue",          deps: ["vue","@vue/core"],                                   files: ["vue.config.js"], confidence: "medium" },
   { name: "Angular",      files: ["angular.json"],                                    deps: ["@angular/core"], confidence: "high" },
   { name: "Svelte",       deps: ["svelte"],                                                                   confidence: "high" },
   // Backend frameworks

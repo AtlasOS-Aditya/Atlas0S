@@ -151,15 +151,18 @@ function buildSecurityCategory(
   const hasEnvSecrets = ctx ? ctx.security?.hasEnvSecrets ?? false : false;
   const hasAnswered   = !!(authAnswer && authAnswer.trim().length > 0);
 
+  // BUG-012: Auth is a product decision, not a deployment blocker.
+  // Marking it "optional" keeps it in `improvements` rather than `warnings`,
+  // and it does not penalise the weighted score for apps that don't need auth.
   const items: ReadinessChecklistItem[] = [
-    item("Authentication configured or not required", "Auth provider found, or app confirmed as public",
-      hasAuth || hasAnswered, "warning", "security",
-      hasAuth || hasAnswered ? null : "Answer the authentication question"),
+    item("Authentication configured or not required", "Auth provider found, or confirmed as public/internal app",
+      hasAuth || hasAnswered, "optional", "security",
+      hasAuth || hasAnswered ? null : "Answer the authentication question to confirm whether auth is needed"),
     item("Secrets managed via environment variables", "App uses env vars for secrets, not hardcoded values",
       hasEnvSecrets || !ctx, "warning", "security",
       hasEnvSecrets || !ctx ? null : "Move all secrets to environment variables"),
-    item(`Auth provider: ${authProviders[0] ?? "unknown"}`,
-      authProviders.length > 0 ? `Using: ${authProviders.join(", ")}` : "No auth provider detected",
+    item(`Auth provider: ${authProviders[0] ?? "none detected"}`,
+      authProviders.length > 0 ? `Using: ${authProviders.join(", ")}` : "No auth provider detected — confirm if auth is required",
       hasAuth || hasAnswered, "optional", "security", null),
   ];
 
