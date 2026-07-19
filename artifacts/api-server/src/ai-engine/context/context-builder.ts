@@ -67,6 +67,7 @@ export class ContextBuilder {
         installCommand: report.build.installCommand,
         nodeVersion: report.build.nodeVersion,
         packageManager: report.build.packageManager,
+        outputDirectory: report.build.outputDirectory,
       },
 
       security: {
@@ -81,6 +82,8 @@ export class ContextBuilder {
       architecture: {
         projectType: report.projectType,
         isMonorepo: report.monorepo.isMonorepo,
+        monorepoTool: report.monorepo.tool,
+        primaryApp: report.monorepo.primaryApp,
         hasDocker: report.scan.buildFiles.some(f =>
           f.toLowerCase().includes("dockerfile") || f.toLowerCase().includes("docker-compose")
         ),

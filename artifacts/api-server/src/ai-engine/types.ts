@@ -42,6 +42,8 @@ export interface AIContextBuild {
   installCommand: string | null;
   nodeVersion: string | null;
   packageManager: string | null;
+  /** Detected output directory (e.g. "dist", ".next", "build") */
+  outputDirectory: string | null;
 }
 
 export interface AIContextSecurity {
@@ -56,6 +58,10 @@ export interface AIContextSecurity {
 export interface AIContextArchitecture {
   projectType: string;
   isMonorepo: boolean;
+  /** Detected monorepo tool, e.g. "pnpm Workspace", "Turborepo", "Nx" */
+  monorepoTool: string | null;
+  /** Primary app directory within a monorepo (e.g. "apps/web") */
+  primaryApp: string | null;
   hasDocker: boolean;
   configFiles: string[];
   buildFiles: string[];

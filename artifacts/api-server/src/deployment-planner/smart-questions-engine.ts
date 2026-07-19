@@ -79,9 +79,12 @@ export class SmartQuestionsEngine {
       plan.frontend.framework !== UNKNOWN ||
       plan.frontend.packageManager !== UNKNOWN;
 
+    // A backend "exists" when we have a named framework OR both a runtime and a start command.
+    // Runtime alone (e.g. Node.js inferred from TypeScript) is not enough — pure frontend
+    // projects would match and receive spurious backend questions.
     const hasBackend =
-      plan.backend.runtime !== UNKNOWN ||
-      plan.backend.framework !== UNKNOWN;
+      plan.backend.framework !== UNKNOWN ||
+      (plan.backend.runtime !== UNKNOWN && plan.backend.startCommand !== UNKNOWN);
 
     if (hasFrontend && plan.frontend.buildCommand === UNKNOWN) {
       questions.push({

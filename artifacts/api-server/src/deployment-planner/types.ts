@@ -219,6 +219,11 @@ export interface StructuredSummary {
   };
 }
 
+export interface StructuredMissingField {
+  field: string;
+  reason: string;
+}
+
 export interface StructuredDeploymentPlan {
   id: string;
   projectId: string;
@@ -234,6 +239,8 @@ export interface StructuredDeploymentPlan {
   deploymentSequence: StructuredSequenceStep[];
   providerRecommendations: StructuredProviderRecommendations;
   confidence: number;
+  /** Fields that are UNKNOWN with human-readable explanations of why */
+  missingFields: StructuredMissingField[];
   summary: StructuredSummary;
   generatedAt: string;
 }

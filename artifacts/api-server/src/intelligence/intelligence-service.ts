@@ -16,6 +16,9 @@ import type { IStorageProviderPlugin } from "../plugins/interfaces/storage-provi
 import { eventBus } from "../core/events/event-bus";
 import { generateReport } from "./report-generator";
 import type { DetectionContext, PackageJsonContent, ProjectIntelligenceStatus } from "./types";
+import { repositoryService } from "../repository-connector/repository-service";
+import { credentialRepository } from "../credential-vault/credential-repository";
+import { getRepoTree, getFileContent } from "../repository-connector/github-client";
 
 export type { ProjectIntelligenceStatus };
 
@@ -193,6 +196,135 @@ async function buildContext(
   };
 }
 
+// ─── GitHub context builder ───────────────────────────────────────────────────
+
+/**
+ * Attempt to build a DetectionContext from a linked GitHub repository.
+ * Returns null if no GitHub repo is linked, no credential is available,
+ * or the GitHub API call fails — callers should fall back to buildContext().
+ */
+async function buildContextFromGitHub(
+  projectId: string,
+): Promise<DetectionContext | null> {
+  try {
+    // 1. Find a linked GitHub repository for this project
+    const repos = await repositoryService.listForProject(projectId);
+    const githubRepo = repos.find(r => r.source === "github" && r.repoOwner && r.repoName);
+    if (!githubRepo) return null;
+
+    // 2. Find any GitHub credential stored in the vault (credentials are global)
+    const allCredentials = await credentialRepository.list();
+    const githubCred = allCredentials.find(c => c.provider === "github");
+    if (!githubCred) return null;
+
+    const token = await credentialRepository.getDecryptedValue(githubCred.id);
+    if (!token) return null;
+
+    const owner = githubRepo.repoOwner!;
+    const name = githubRepo.repoName!;
+    const branch = githubRepo.branch ?? githubRepo.defaultBranch ?? "main";
+
+    logger.info({ projectId, owner, repo: name, branch }, "Building intelligence context from GitHub");
+
+    // 3. Fetch full file tree
+    const tree = await getRepoTree(token, owner, name, branch);
+
+    // 4. Convert tree entries into the DetectionContext file shape
+    type CtxFile = DetectionContext["files"][0];
+    const files: CtxFile[] = tree.map(entry => {
+      const parts = entry.path.split("/");
+      const fileName = parts[parts.length - 1];
+      const isDir = entry.type === "tree";
+      const extension = (!isDir && fileName.includes("."))
+        ? "." + fileName.split(".").pop()!
+        : null;
+      return {
+        path: entry.path,
+        name: fileName,
+        extension,
+        isDirectory: isDir,
+        sizeBytes: entry.size ?? 0,
+        depth: parts.length,
+      };
+    });
+
+    const filePaths = new Set(files.map(f => f.path));
+    const fileNames = new Set(files.map(f => f.name));
+    const extensions = new Map<string, number>();
+    for (const f of files) {
+      if (!f.isDirectory && f.extension) {
+        extensions.set(f.extension, (extensions.get(f.extension) ?? 0) + 1);
+      }
+    }
+
+    // 5. Fetch content for key files (in parallel, capped to avoid rate limits)
+    const keyFiles = files.filter(
+      f => !f.isDirectory && KEY_FILE_NAMES.has(f.name),
+    );
+    const contentMap = new Map<string, string>();
+
+    await Promise.all(
+      keyFiles.map(async f => {
+        const content = await getFileContent(token, owner, name, f.path, branch);
+        if (content !== null) {
+          contentMap.set(f.path, content);
+          contentMap.set(f.name, content); // basename shortcut
+        }
+      }),
+    );
+
+    // 6. Parse package.json files — same logic as buildContext()
+    const packageJsons: PackageJsonContent[] = [];
+    let rootPackageJson: PackageJsonContent | null = null;
+    let rootDepth = Infinity;
+
+    for (const f of files) {
+      if (f.name === "package.json" && !f.isDirectory) {
+        const content = contentMap.get(f.path) ?? contentMap.get("package.json");
+        if (content) {
+          const parsed = safeParseJson<PackageJsonContent>(content);
+          if (parsed) {
+            packageJsons.push(parsed);
+            if (f.depth < rootDepth) {
+              rootDepth = f.depth;
+              rootPackageJson = parsed;
+            }
+          }
+        }
+      }
+    }
+
+    if (!rootPackageJson) {
+      const raw = contentMap.get("package.json");
+      if (raw) {
+        const parsed = safeParseJson<PackageJsonContent>(raw);
+        if (parsed) { rootPackageJson = parsed; packageJsons.push(parsed); }
+      }
+    }
+
+    const allDependencyNames = new Set<string>();
+    for (const pkg of packageJsons) {
+      for (const n of Object.keys(pkg.dependencies ?? {})) allDependencyNames.add(n);
+      for (const n of Object.keys(pkg.devDependencies ?? {})) allDependencyNames.add(n);
+      for (const n of Object.keys(pkg.peerDependencies ?? {})) allDependencyNames.add(n);
+    }
+
+    return {
+      files,
+      filePaths,
+      fileNames,
+      extensions,
+      contentMap,
+      packageJsons,
+      rootPackageJson,
+      allDependencyNames,
+    };
+  } catch (err) {
+    logger.warn({ err, projectId }, "GitHub context build failed — falling back to ZIP/DB");
+    return null;
+  }
+}
+
 // ─── Public service ───────────────────────────────────────────────────────────
 
 export class IntelligenceService {
@@ -243,7 +375,12 @@ export class IntelligenceService {
     const startTime = Date.now();
 
     try {
-      const ctx = await buildContext(projectId);
+      // Try GitHub-connected repo first (richer file tree + accurate content),
+      // then fall back to uploaded ZIP / DB-stored files.
+      const ctx =
+        (await buildContextFromGitHub(projectId)) ??
+        (await buildContext(projectId));
+
       const report = generateReport(projectId, projectName, ctx, startTime);
 
       await intelligenceRepository.setCompleted(analysisId, report);
