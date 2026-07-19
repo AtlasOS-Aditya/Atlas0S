@@ -81,3 +81,105 @@ export async function getAuthenticatedUser(
 ): Promise<{ login: string; name: string | null; avatar_url: string }> {
   return ghFetch("/user", token);
 }
+
+// ─── File Tree & Content ──────────────────────────────────────────────────────
+
+export interface GitHubTreeEntry {
+  path: string;
+  type: "blob" | "tree";
+  sha: string;
+  size?: number;
+}
+
+interface GitHubTreeResponse {
+  sha: string;
+  tree: GitHubTreeEntry[];
+  truncated: boolean;
+}
+
+interface GitHubRef {
+  object: { sha: string };
+}
+
+interface GitHubContentsFile {
+  type: string;
+  encoding: string;
+  content: string;
+}
+
+/**
+ * Fetch the full file tree for a repository branch.
+ * Returns all blob and tree entries recursively.
+ * Falls back from `branch` → "main" → "master" if the ref is not found.
+ */
+export async function getRepoTree(
+  token: string,
+  owner: string,
+  repo: string,
+  branch = "main",
+): Promise<GitHubTreeEntry[]> {
+  // Resolve the branch SHA via refs; fall back to "main" then "master"
+  const branchesToTry = Array.from(new Set([branch, "main", "master"]));
+  let commitSha: string | null = null;
+
+  for (const b of branchesToTry) {
+    try {
+      const ref = await ghFetch<GitHubRef>(
+        `/repos/${owner}/${repo}/git/refs/heads/${b}`,
+        token,
+      );
+      commitSha = ref.object.sha;
+      break;
+    } catch {
+      // try next branch name
+    }
+  }
+
+  if (!commitSha) {
+    // Last resort: use the repo default branch info
+    const info = await ghFetch<{ default_branch: string }>(
+      `/repos/${owner}/${repo}`,
+      token,
+    );
+    const ref = await ghFetch<GitHubRef>(
+      `/repos/${owner}/${repo}/git/refs/heads/${info.default_branch}`,
+      token,
+    );
+    commitSha = ref.object.sha;
+  }
+
+  const tree = await ghFetch<GitHubTreeResponse>(
+    `/repos/${owner}/${repo}/git/trees/${commitSha}`,
+    token,
+    { recursive: "1" },
+  );
+
+  return tree.tree;
+}
+
+/**
+ * Fetch the text content of a single file at the given ref.
+ * Returns null if the file is binary, too large, or not found.
+ */
+export async function getFileContent(
+  token: string,
+  owner: string,
+  repo: string,
+  filePath: string,
+  branch = "main",
+): Promise<string | null> {
+  try {
+    const result = await ghFetch<GitHubContentsFile>(
+      `/repos/${owner}/${repo}/contents/${filePath}`,
+      token,
+      { ref: branch },
+    );
+    if (result.type !== "file") return null;
+    if (result.encoding === "base64") {
+      return Buffer.from(result.content.replace(/\n/g, ""), "base64").toString("utf-8");
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}

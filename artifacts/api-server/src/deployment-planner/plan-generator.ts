@@ -23,6 +23,7 @@ import {
   StructuredProviderRecommendations,
   StructuredProviderOption,
   StructuredSummary,
+  StructuredMissingField,
   DetectedOrUnknown,
 } from "./types";
 
@@ -76,7 +77,7 @@ export class PlanGenerator {
     const environment = this.buildEnvironment(ctx, missingEnvVars);
     const providerRecs = this.buildProviderRecommendations(ctx, answers);
     const sequence = this.buildSequence(frontend, backend, database, environment);
-    const confidence = this.computeConfidence(ctx, readinessScore);
+    const { confidence, missingFields } = this.computeConfidenceAndMissing(ctx, readinessScore);
     const summary = this.buildSummary(ctx, frontend, backend, database, providerRecs);
 
     return {
@@ -94,6 +95,7 @@ export class PlanGenerator {
       deploymentSequence: sequence,
       providerRecommendations: providerRecs,
       confidence,
+      missingFields,
       summary,
       generatedAt: new Date().toISOString(),
     };
@@ -107,11 +109,20 @@ export class PlanGenerator {
     );
     const fwName = fw?.name ?? null;
 
-    const outputDirectory: DetectedOrUnknown = fwName
-      ? (Object.entries(OUTPUT_DIR_MAP).find(([k]) =>
+    // Step 1: use intelligence-detected outputDirectory (most accurate)
+    // Step 2: fall back to framework name map
+    // Step 3: UNKNOWN
+    let outputDirectory: DetectedOrUnknown;
+    if (ctx.build?.outputDirectory) {
+      outputDirectory = ctx.build.outputDirectory;
+    } else if (fwName) {
+      outputDirectory =
+        Object.entries(OUTPUT_DIR_MAP).find(([k]) =>
           fwName.toLowerCase().includes(k),
-        )?.[1] ?? UNKNOWN)
-      : UNKNOWN;
+        )?.[1] ?? UNKNOWN;
+    } else {
+      outputDirectory = UNKNOWN;
+    }
 
     return {
       framework: fwName ?? UNKNOWN,
@@ -288,20 +299,70 @@ export class PlanGenerator {
 
   // ─── Confidence ─────────────────────────────────────────────────────────────
 
-  private computeConfidence(ctx: AIContext, readinessScore: number): number {
+  private computeConfidenceAndMissing(
+    ctx: AIContext,
+    readinessScore: number,
+  ): { confidence: number; missingFields: StructuredMissingField[] } {
+    const missingFields: StructuredMissingField[] = [];
+
+    const hasFrontend = ctx.frameworks?.some(
+      (f) => f.category === "frontend" || f.category === "fullstack",
+    ) ?? false;
+    const hasBackend = ctx.frameworks?.some(
+      (f) => f.category === "backend" || f.category === "fullstack",
+    ) ?? false;
+    const hasDatabase = (ctx.databases?.length ?? 0) > 0;
+    const hasBuildCmd = Boolean(ctx.build?.buildCommand);
+    const hasStartCmd = Boolean(ctx.build?.startCommand);
+    const hasPkgMgr = Boolean(ctx.build?.packageManager);
+    const hasOutputDir = Boolean(ctx.build?.outputDirectory);
+
+    if (!hasFrontend && !hasBackend) {
+      missingFields.push({
+        field: "framework",
+        reason: "No framework detected — upload source files or link your repository for better detection",
+      });
+    }
+    if (!hasBuildCmd) {
+      missingFields.push({
+        field: "buildCommand",
+        reason: "No build command found — add a 'build' script to package.json",
+      });
+    }
+    if (!hasOutputDir) {
+      missingFields.push({
+        field: "outputDirectory",
+        reason: "Output directory unknown — set outDir in vite.config.ts or use a recognised framework",
+      });
+    }
+    if (!hasPkgMgr) {
+      missingFields.push({
+        field: "packageManager",
+        reason: "No package manager detected — commit package-lock.json, pnpm-lock.yaml, or yarn.lock",
+      });
+    }
+    if (!hasDatabase) {
+      missingFields.push({
+        field: "database",
+        reason: "No database detected — answer the database question or add a database dependency",
+      });
+    }
+
     // Completeness of detected fields boosts confidence
     const fieldScores = [
-      ctx.frameworks?.some((f) => f.category === "frontend" || f.category === "fullstack") ? 10 : 0,
-      ctx.frameworks?.some((f) => f.category === "backend" || f.category === "fullstack") ? 10 : 0,
-      ctx.databases && ctx.databases.length > 0 ? 10 : 0,
-      ctx.build?.buildCommand ? 5 : 0,
-      ctx.build?.startCommand ? 5 : 0,
-      ctx.build?.packageManager ? 5 : 0,
+      hasFrontend ? 10 : 0,
+      hasBackend ? 10 : 0,
+      hasDatabase ? 10 : 0,
+      hasBuildCmd ? 5 : 0,
+      hasStartCmd ? 5 : 0,
+      hasPkgMgr ? 5 : 0,
     ].reduce((a, b) => a + b, 0);
 
     // Combine readiness score (weight 0.6) + field completeness (weight 0.4, max 45 → scaled to 40)
     const fieldContrib = Math.min(40, Math.round((fieldScores / 45) * 40));
-    return Math.min(100, Math.max(0, Math.round(readinessScore * 0.6) + fieldContrib));
+    const confidence = Math.min(100, Math.max(0, Math.round(readinessScore * 0.6) + fieldContrib));
+
+    return { confidence, missingFields };
   }
 
   // ─── Helpers ────────────────────────────────────────────────────────────────
