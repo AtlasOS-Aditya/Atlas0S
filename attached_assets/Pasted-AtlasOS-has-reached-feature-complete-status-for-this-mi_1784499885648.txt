@@ -1,0 +1,39 @@
+AtlasOS has reached feature-complete status for this milestone.
+
+Do NOT add new features.
+
+Your mission is to stabilize the architecture and eliminate inconsistencies across modules.
+
+PRIMARY OBJECTIVE
+
+Implement a single source of truth for project analysis.
+
+Create a normalized Project Intelligence model that contains all detected repository information, including framework, runtime, language, package manager, monorepo, dependencies, build command, start command, output directory, database, ORM, authentication, storage, environment variables, repository metadata, deployment targets, health score, and confidence.
+
+Repository Intelligence becomes the only module responsible for detecting this information.
+
+Knowledge Graph, Decision Engine, Deployment Readiness, Deployment Planner, Repository Connector, Workflows, and Provider Recommendation Engine must consume the Project Intelligence model instead of re-analyzing the repository.
+
+Acceptance Criteria
+
+1. No downstream module performs independent repository detection.
+
+2. If Repository Intelligence detects React, Vite, Drizzle, build command, output directory, or dependencies, those values automatically appear everywhere they are required.
+
+3. Remove duplicate recommendations.
+
+4. Deployment Planner should never display UNKNOWN when Repository Intelligence already has the answer.
+
+5. Repository Connector should automatically use connected repositories during analysis.
+
+6. Deployment Readiness should only ask questions for information that cannot be inferred automatically.
+
+7. Confidence scores should explain which fields are missing and why.
+
+8. Add regression tests ensuring every module consumes the same Project Intelligence object.
+
+9. Validate the complete pipeline using the AtlasOS repository and additional sample repositories.
+
+Goal:
+
+A repository should be analyzed exactly once, producing one canonical Project Intelligence model that powers every downstream feature consistently.
