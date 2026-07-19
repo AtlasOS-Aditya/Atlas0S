@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLatestPlan, usePlanHistory, useGeneratePlan } from "@/hooks/use-deployment-plan";
+import { useStructuredPlan } from "@/hooks/use-structured-plan";
 import { PlanProjectSummary } from "./PlanProjectSummary";
 import { PlanProviderCard } from "./PlanProviderCard";
 import { PlanChecklist } from "./PlanChecklist";
@@ -30,6 +31,7 @@ import { PlanEnvVars } from "./PlanEnvVars";
 import { PlanCostEstimate } from "./PlanCostEstimate";
 import { PlanRiskAnalysis } from "./PlanRiskAnalysis";
 import { PlanExportButtons } from "./PlanExportButtons";
+import { MissingFieldsCard } from "./MissingFieldsCard";
 
 interface Project {
   id: string;
@@ -46,10 +48,12 @@ export function DeploymentPlanDashboard({ projects }: Props) {
   const planQuery = useLatestPlan(selectedProjectId);
   const historyQuery = usePlanHistory(selectedProjectId);
   const generateMutation = useGeneratePlan(selectedProjectId);
+  const structuredPlanQuery = useStructuredPlan(selectedProjectId);
 
   const plan = planQuery.data;
   const isLoading = planQuery.isLoading;
   const history = historyQuery.data;
+  const structuredPlan = structuredPlanQuery.data;
 
   const handleGenerate = () => {
     if (!selectedProjectId) return;
@@ -250,6 +254,12 @@ export function DeploymentPlanDashboard({ projects }: Props) {
 
             {/* ── Providers ─────────────────────────────────────────────────── */}
             <TabsContent value="providers" className="space-y-3">
+              {structuredPlan && (
+                <MissingFieldsCard
+                  missingFields={structuredPlan.missingFields ?? []}
+                  confidence={structuredPlan.confidence}
+                />
+              )}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                 {plan.recommendations.map((rec) => (
                   <PlanProviderCard key={rec.role} recommendation={rec} />

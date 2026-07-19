@@ -20,6 +20,7 @@ import { useSmartQuestions } from "@/hooks/use-smart-questions";
 import { generateDeploymentPayload } from "@/lib/deployment-payload-generator";
 import { SmartQuestionsPanel } from "./SmartQuestionsPanel";
 import { DeploymentPayloadPanel } from "./DeploymentPayloadPanel";
+import { MissingFieldsCard } from "./MissingFieldsCard";
 import type {
   StructuredDeploymentPlan,
   StructuredProviderOption,
@@ -201,6 +202,9 @@ function PlanContent({
           <RefreshCw className="w-3 h-3" /> Refresh
         </Button>
       </div>
+
+      {/* ── What's missing ───────────────────────────────────────────────────── */}
+      <MissingFieldsCard missingFields={plan.missingFields ?? []} confidence={confidence} />
 
       {/* ── Summary + Confidence ─────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
