@@ -108,6 +108,31 @@ interface GitHubContentsFile {
 }
 
 /**
+ * Fetch the current HEAD commit SHA for a branch.
+ * Returns null if the branch is not found or the request fails.
+ */
+export async function getBranchSha(
+  token: string,
+  owner: string,
+  repo: string,
+  branch = "main",
+): Promise<string | null> {
+  const branchesToTry = Array.from(new Set([branch, "main", "master"]));
+  for (const b of branchesToTry) {
+    try {
+      const ref = await ghFetch<{ object: { sha: string } }>(
+        `/repos/${owner}/${repo}/git/refs/heads/${b}`,
+        token,
+      );
+      return ref.object.sha;
+    } catch {
+      // try next
+    }
+  }
+  return null;
+}
+
+/**
  * Fetch the full file tree for a repository branch.
  * Returns all blob and tree entries recursively.
  * Falls back from `branch` → "main" → "master" if the ref is not found.

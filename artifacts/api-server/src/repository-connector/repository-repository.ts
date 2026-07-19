@@ -24,6 +24,8 @@ function rowToRepository(row: RepoRow): Repository {
     description: row.description,
     isPrivate: row.isPrivate,
     status: row.status as RepositoryStatus,
+    lastKnownSha: row.lastKnownSha ?? null,
+    lastSyncedAt: row.lastSyncedAt ? row.lastSyncedAt.toISOString() : null,
     connectedAt: row.connectedAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -93,6 +95,17 @@ export class RepositoryRepository {
       .where(eq(repositories.id, id))
       .returning();
     return rows[0] ? rowToRepository(rows[0]) : null;
+  }
+
+  async updateSyncInfo(
+    id: string,
+    sha: string,
+    syncedAt: Date,
+  ): Promise<void> {
+    await db
+      .update(repositories)
+      .set({ lastKnownSha: sha, lastSyncedAt: syncedAt, updatedAt: new Date() })
+      .where(eq(repositories.id, id));
   }
 
   async delete(id: string): Promise<boolean> {

@@ -18,7 +18,8 @@ import { generateReport } from "./report-generator";
 import type { DetectionContext, PackageJsonContent, ProjectIntelligenceStatus } from "./types";
 import { repositoryService } from "../repository-connector/repository-service";
 import { credentialRepository } from "../credential-vault/credential-repository";
-import { getRepoTree, getFileContent } from "../repository-connector/github-client";
+import { getRepoTree, getFileContent, getBranchSha } from "../repository-connector/github-client";
+import { repositoryRepository } from "../repository-connector/repository-repository";
 
 export type { ProjectIntelligenceStatus };
 
@@ -198,6 +199,15 @@ async function buildContext(
 
 // ─── GitHub context builder ───────────────────────────────────────────────────
 
+export interface GitHubContextResult {
+  context: DetectionContext;
+  repoId: string;
+  owner: string;
+  name: string;
+  branch: string;
+  currentSha: string | null;
+}
+
 /**
  * Attempt to build a DetectionContext from a linked GitHub repository.
  * Returns null if no GitHub repo is linked, no credential is available,
@@ -205,7 +215,7 @@ async function buildContext(
  */
 async function buildContextFromGitHub(
   projectId: string,
-): Promise<DetectionContext | null> {
+): Promise<GitHubContextResult | null> {
   try {
     // 1. Find a linked GitHub repository for this project
     const repos = await repositoryService.listForProject(projectId);
@@ -309,15 +319,25 @@ async function buildContextFromGitHub(
       for (const n of Object.keys(pkg.peerDependencies ?? {})) allDependencyNames.add(n);
     }
 
+    // 7. Fetch the current HEAD SHA for change-detection (best-effort)
+    const currentSha = await getBranchSha(token, owner, name, branch).catch(() => null);
+
     return {
-      files,
-      filePaths,
-      fileNames,
-      extensions,
-      contentMap,
-      packageJsons,
-      rootPackageJson,
-      allDependencyNames,
+      context: {
+        files,
+        filePaths,
+        fileNames,
+        extensions,
+        contentMap,
+        packageJsons,
+        rootPackageJson,
+        allDependencyNames,
+      },
+      repoId: githubRepo.id,
+      owner,
+      name,
+      branch,
+      currentSha,
     };
   } catch (err) {
     logger.warn({ err, projectId }, "GitHub context build failed — falling back to ZIP/DB");
@@ -377,13 +397,19 @@ export class IntelligenceService {
     try {
       // Try GitHub-connected repo first (richer file tree + accurate content),
       // then fall back to uploaded ZIP / DB-stored files.
-      const ctx =
-        (await buildContextFromGitHub(projectId)) ??
-        (await buildContext(projectId));
+      const githubResult = await buildContextFromGitHub(projectId);
+      const ctx = githubResult?.context ?? (await buildContext(projectId));
 
       const report = generateReport(projectId, projectName, ctx, startTime);
 
       await intelligenceRepository.setCompleted(analysisId, report);
+
+      // Persist the SHA + sync timestamp so the poller can detect future changes
+      if (githubResult?.currentSha) {
+        repositoryRepository
+          .updateSyncInfo(githubResult.repoId, githubResult.currentSha, new Date())
+          .catch(err => logger.warn({ err }, "Failed to persist GitHub sync info"));
+      }
 
       eventBus.publish({
         type: "AnalysisCompleted",

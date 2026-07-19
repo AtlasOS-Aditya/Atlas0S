@@ -1,10 +1,10 @@
-import { Loader2, Zap, AlertTriangle, RefreshCw, CheckCircle2, XCircle } from "lucide-react"
+import { Loader2, Zap, AlertTriangle, RefreshCw, CheckCircle2, XCircle, Github } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { useProjectIntelligence, useTriggerAnalysis } from "@/hooks/use-intelligence"
+import { useProjectIntelligence, useTriggerAnalysis, useGitHubSource } from "@/hooks/use-intelligence"
 import type {
   IntelligenceReport, Issue, Recommendation, DetectedItem,
   HealthResult, HealthGrade, IssueSeverity, ScanResult, DependencyResult,
@@ -407,6 +407,55 @@ export interface IntelligencePanelProps {
   projectId: string
 }
 
+// ─── GitHub Source Badge ──────────────────────────────────────────────────────
+
+function GitHubSourceBadge({
+  projectId,
+  onRefresh,
+  isPending,
+}: {
+  projectId: string
+  onRefresh: () => void
+  isPending: boolean
+}) {
+  const { data: gh } = useGitHubSource(projectId)
+
+  if (!gh?.linked) return null
+
+  const lastSynced = gh.lastSyncedAt
+    ? new Date(gh.lastSyncedAt).toLocaleString()
+    : "Never"
+
+  return (
+    <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-border/60 bg-muted/40 text-xs font-mono">
+      <Github className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+      <span className="text-foreground font-medium">{gh.owner}/{gh.name}</span>
+      <span className="text-muted-foreground">·</span>
+      <span className="text-muted-foreground">{gh.branch}</span>
+      <span className="text-muted-foreground">·</span>
+      <span className="text-muted-foreground">synced {lastSynced}</span>
+      {gh.lastKnownSha && (
+        <>
+          <span className="text-muted-foreground">·</span>
+          <span className="text-muted-foreground/60">{gh.lastKnownSha.slice(0, 7)}</span>
+        </>
+      )}
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-5 px-1.5 ml-1 text-[10px] font-mono"
+        onClick={onRefresh}
+        disabled={isPending}
+      >
+        {isPending
+          ? <Loader2 className="w-2.5 h-2.5 animate-spin" />
+          : <RefreshCw className="w-2.5 h-2.5" />}
+        <span className="ml-1">Refresh from GitHub</span>
+      </Button>
+    </div>
+  )
+}
+
 export function IntelligencePanel({ projectId }: IntelligencePanelProps) {
   const { data: record, isLoading, error } = useProjectIntelligence(projectId)
   const trigger = useTriggerAnalysis(projectId)
@@ -437,10 +486,13 @@ export function IntelligencePanel({ projectId }: IntelligencePanelProps) {
           <p className="font-semibold">No intelligence report yet</p>
           <p className="text-sm text-muted-foreground mt-1">Run analysis to detect your tech stack, health score, and issues.</p>
         </div>
-        <Button onClick={handleAnalyze} disabled={trigger.isPending}>
-          {trigger.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Zap className="w-4 h-4 mr-2" />}
-          Run Analysis
-        </Button>
+        <div className="flex flex-col items-center gap-2">
+          <Button onClick={handleAnalyze} disabled={trigger.isPending}>
+            {trigger.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Zap className="w-4 h-4 mr-2" />}
+            Run Analysis
+          </Button>
+          <GitHubSourceBadge projectId={projectId} onRefresh={handleAnalyze} isPending={trigger.isPending} />
+        </div>
       </div>
     )
   }
@@ -472,9 +524,12 @@ export function IntelligencePanel({ projectId }: IntelligencePanelProps) {
           <p className="font-semibold">Analysis failed</p>
           {record.error && <p className="text-xs text-muted-foreground font-mono mt-1">{record.error}</p>}
         </div>
-        <Button variant="outline" onClick={handleAnalyze} disabled={trigger.isPending}>
-          <RefreshCw className="w-4 h-4 mr-2" /> Retry Analysis
-        </Button>
+        <div className="flex flex-col items-center gap-2">
+          <Button variant="outline" onClick={handleAnalyze} disabled={trigger.isPending}>
+            <RefreshCw className="w-4 h-4 mr-2" /> Retry Analysis
+          </Button>
+          <GitHubSourceBadge projectId={projectId} onRefresh={handleAnalyze} isPending={trigger.isPending} />
+        </div>
       </div>
     )
   }
@@ -486,10 +541,13 @@ export function IntelligencePanel({ projectId }: IntelligencePanelProps) {
   return (
     <div className="space-y-4">
       {/* Header bar */}
-      <div className="flex items-center justify-between">
-        <div className="text-xs font-mono text-muted-foreground space-x-4">
-          <span>ANALYZED {new Date(report.analyzedAt).toLocaleString()}</span>
-          <span>· {report.analysisDurationMs}ms</span>
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="text-xs font-mono text-muted-foreground">
+            <span>ANALYZED {new Date(report.analyzedAt).toLocaleString()}</span>
+            <span className="ml-2">· {report.analysisDurationMs}ms</span>
+          </div>
+          <GitHubSourceBadge projectId={projectId} onRefresh={handleAnalyze} isPending={trigger.isPending} />
         </div>
         <Button variant="outline" size="sm" onClick={handleAnalyze} disabled={trigger.isPending}>
           {trigger.isPending ? <Loader2 className="w-3 h-3 animate-spin mr-1.5" /> : <RefreshCw className="w-3 h-3 mr-1.5" />}

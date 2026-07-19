@@ -8,6 +8,7 @@ import { eventBus } from "./core/events/event-bus";
 import { healthRegistry } from "./core/health/health-registry";
 import { ProcessLivenessCheck, MemoryHealthCheck } from "./core/health/health-check";
 import { intelligenceService } from "./intelligence/intelligence-service";
+import { startGitHubSyncPoller } from "./intelligence/github-sync-poller";
 import { knowledgeGraphService } from "./knowledge-graph/knowledge-graph-service";
 import { aiEngineService } from "./ai-engine/ai-engine-service";
 import { workflowEngineService } from "./workflow-engine/workflow-engine-service";
@@ -105,6 +106,9 @@ const server = app.listen(port, async (err?: Error) => {
 
   // Initialize Provider Intelligence Engine (seeds 34 built-in providers)
   await providerEngineService.initialize();
+
+  // Start background GitHub sync poller (checks for new commits every 30 min)
+  startGitHubSyncPoller();
 
   logger.info({ port }, "Server listening");
 

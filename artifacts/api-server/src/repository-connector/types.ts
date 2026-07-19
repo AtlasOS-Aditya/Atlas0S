@@ -13,6 +13,8 @@ export interface Repository {
   description: string | null;
   isPrivate: boolean | null;
   status: RepositoryStatus;
+  lastKnownSha: string | null;
+  lastSyncedAt: string | null;
   connectedAt: string;
   updatedAt: string;
 }
