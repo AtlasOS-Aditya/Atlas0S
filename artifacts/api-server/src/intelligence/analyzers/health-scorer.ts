@@ -32,13 +32,24 @@ export function scoreHealth(
 
   // ── Architecture score ──────────────────────────────────────────────────────
   let archScore = 50;
-  if (ctx.fileNames.has("README.md") || ctx.fileNames.has("readme.md")) archScore += 15;
+  const hasReadmeForScore =
+    ctx.fileNames.has("README.md") ||
+    ctx.fileNames.has("readme.md") ||
+    ctx.fileNames.has("README.txt") ||
+    ctx.fileNames.has("replit.md");
+  if (hasReadmeForScore) archScore += 15;
   if (ctx.fileNames.has("package.json")) archScore += 10;
   if (ctx.fileNames.has(".gitignore")) archScore += 10;
   if (ctx.fileNames.has("tsconfig.json")) archScore += 10;
   if (report.scan.configFiles.length > 2) archScore += 5;
 
-  if (!ctx.fileNames.has("README.md") && !ctx.fileNames.has("readme.md")) {
+  // Accept any common README variant, including replit.md (BUG-006 fix)
+  const hasReadme =
+    ctx.fileNames.has("README.md") ||
+    ctx.fileNames.has("readme.md") ||
+    ctx.fileNames.has("README.txt") ||
+    ctx.fileNames.has("replit.md");
+  if (!hasReadme) {
     issues.push({ severity: "warning", title: "Missing README", description: "No README.md found. Documentation helps maintainability." });
     recommendations.push({ priority: "medium", title: "Add README.md", description: "Describe project purpose, setup, and usage." });
   }

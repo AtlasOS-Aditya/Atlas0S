@@ -59,6 +59,8 @@ export interface BuildResult {
   installCommand: string | null;
   nodeVersion: string | null;
   packageManager: string | null;
+  /** Inferred output/dist directory (e.g. "dist", ".next", "build") */
+  outputDirectory: string | null;
 }
 
 // ─── Dependencies ─────────────────────────────────────────────────────────────
@@ -84,6 +86,8 @@ export interface MonorepoResult {
   packages: string[];
   apps: string[];
   libs: string[];
+  /** Package name of the most likely deployable frontend app, or null */
+  primaryApp: string | null;
 }
 
 // ─── Environment ──────────────────────────────────────────────────────────────

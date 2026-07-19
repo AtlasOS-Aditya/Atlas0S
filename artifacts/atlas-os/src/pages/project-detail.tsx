@@ -174,7 +174,7 @@ export default function ProjectDetail() {
                   </div>
                 ) : files?.nodes && files.nodes.length > 0 ? (
                   <div className="p-2 font-mono text-sm">
-                    {files.nodes.map((node, i) => (
+                    {sortNodes(files.nodes).map((node, i) => (
                       <FileTreeNode key={i} node={node} depth={0} />
                     ))}
                   </div>
@@ -224,6 +224,46 @@ export default function ProjectDetail() {
   )
 }
 
+// BUG-013: sort file tree so source dirs appear first and internal/hidden
+// folders (.git, node_modules, etc.) are pushed to the bottom.
+const INTERNAL_DIRS = new Set([
+  ".git", ".svn", ".hg",
+  "node_modules", ".pnpm",
+  ".nx", ".turbo", ".cache",
+  ".local", ".config",
+  "__MACOSX", ".DS_Store",
+  ".github", ".gitlab",
+])
+
+const SOURCE_DIRS = new Set([
+  "src", "app", "apps", "packages", "lib", "libs",
+  "components", "pages", "public", "assets", "static",
+  "frontend", "backend", "server", "client", "web", "api",
+])
+
+function sortNodes(nodes: FileNode[]): FileNode[] {
+  return [...nodes].sort((a, b) => {
+    const aName = a.name.toLowerCase()
+    const bName = b.name.toLowerCase()
+
+    // Directories before files
+    if (a.type !== b.type) return a.type === "directory" ? -1 : 1
+
+    // Internal / hidden last (hidden = starts with ".", or in INTERNAL_DIRS)
+    const aInternal = INTERNAL_DIRS.has(a.name) || a.name.startsWith(".")
+    const bInternal = INTERNAL_DIRS.has(b.name) || b.name.startsWith(".")
+    if (aInternal !== bInternal) return aInternal ? 1 : -1
+
+    // Well-known source dirs first
+    const aSrc = SOURCE_DIRS.has(aName)
+    const bSrc = SOURCE_DIRS.has(bName)
+    if (aSrc !== bSrc) return aSrc ? -1 : 1
+
+    // Alphabetical for everything else
+    return aName.localeCompare(bName)
+  })
+}
+
 function FileTreeNode({ node, depth }: { node: FileNode, depth: number }) {
   return (
     <div>
@@ -243,7 +283,7 @@ function FileTreeNode({ node, depth }: { node: FileNode, depth: number }) {
           </span>
         )}
       </div>
-      {node.children?.map((child, i) => (
+      {sortNodes(node.children ?? []).map((child, i) => (
         <FileTreeNode key={i} node={child} depth={depth + 1} />
       ))}
     </div>
