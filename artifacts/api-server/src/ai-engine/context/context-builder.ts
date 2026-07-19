@@ -12,6 +12,7 @@ import type {
   AIContextDatabase,
   AIContextDependency,
 } from "../types";
+import { normalizeTitle } from "../../intelligence/utils/deduplicate-recommendations";
 
 export class ContextBuilder {
   /**
@@ -117,6 +118,8 @@ export class ContextBuilder {
         title: i.title,
         description: i.description,
       })),
+
+      existingRecommendationTitles: report.recommendations.map(r => normalizeTitle(r.title)),
     };
 
     const validation = contextValidator.validate(partial);

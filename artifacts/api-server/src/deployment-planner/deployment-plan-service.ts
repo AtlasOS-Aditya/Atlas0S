@@ -181,6 +181,7 @@ export class DeploymentPlanService {
       nodeCount: null,
       relationshipCount: null,
       issues: [],
+      existingRecommendationTitles: [],
       isValid: false,
       validationErrors: ["No AI context available — run intelligence analysis first"],
       completenessScore: 0,
