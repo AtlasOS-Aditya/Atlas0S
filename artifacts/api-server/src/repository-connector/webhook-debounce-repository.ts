@@ -16,7 +16,7 @@
  * delivery-log pruning) but the table stays tiny in practice — one row per
  * project, updated in-place on every push.
  */
-import { eq } from "drizzle-orm";
+import { eq, notInArray } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { webhookDebounce } from "@workspace/db/schema";
 import { logger } from "../lib/logger";
@@ -77,6 +77,51 @@ export class WebhookDebounceRepository {
         { err, projectId },
         "webhook-debounce: DB write failed — debounce not recorded for this trigger",
       );
+    }
+  }
+
+  /**
+   * Removes debounce rows whose project no longer exists.
+   *
+   * Pass the complete set of current project IDs.  Any row in
+   * `webhook_debounce` whose `project_id` is not in that set is deleted.
+   *
+   * Edge cases
+   * ──────────
+   * • `existingProjectIds` is empty   → all rows are orphaned; delete every row.
+   * • No orphaned rows exist           → zero rows deleted; no error.
+   * • DB error                         → logged and 0 returned; never throws.
+   *
+   * Concurrency safety
+   * ──────────────────
+   * The DELETE runs as a single atomic statement.  A concurrent
+   * `markTriggered` call that inserts a row for a live project between the
+   * pruner's ID snapshot and this DELETE will at worst re-insert the row on
+   * the next push — a safe, self-healing degradation.
+   */
+  async pruneOrphaned(existingProjectIds: string[]): Promise<number> {
+    try {
+      let deleted: { projectId: string }[];
+
+      if (existingProjectIds.length === 0) {
+        // No projects exist — every debounce row is orphaned.
+        deleted = await db
+          .delete(webhookDebounce)
+          .returning({ projectId: webhookDebounce.projectId });
+      } else {
+        deleted = await db
+          .delete(webhookDebounce)
+          .where(notInArray(webhookDebounce.projectId, existingProjectIds))
+          .returning({ projectId: webhookDebounce.projectId });
+      }
+
+      return deleted.length;
+    } catch (err) {
+      logger.warn(
+        { err },
+        "webhook-debounce: pruneOrphaned failed — orphaned rows not removed this cycle",
+      );
+      return 0;
     }
   }
 }

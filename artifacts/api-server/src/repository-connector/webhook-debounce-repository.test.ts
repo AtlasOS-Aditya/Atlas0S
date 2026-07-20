@@ -64,6 +64,37 @@ vi.mock("@workspace/db", () => {
     },
   });
 
+  /**
+   * Builds a chainable drizzle-like DELETE object.
+   *
+   * Supports two call shapes:
+   *   db.delete(table).where(condition).returning(columns)  — filtered delete
+   *   db.delete(table).returning(columns)                   — delete all
+   *
+   * The condition is opaque; the mock relies on `currentNotInIds` set by the
+   * notInArray() mock to know which keys to preserve.
+   */
+  const buildDeleteChain = (_table: unknown) => {
+    const doDelete = (filterOut: boolean) => {
+      const keysToDelete = filterOut && currentNotInIds !== null
+        ? [...store.keys()].filter((k) => !currentNotInIds!.includes(k))
+        : [...store.keys()];
+      const result = keysToDelete.map((k) => ({ projectId: k }));
+      keysToDelete.forEach((k) => store.delete(k));
+      currentNotInIds = null;
+      return Promise.resolve(result);
+    };
+
+    return {
+      // .where(...).returning(...)
+      where: (_condition: unknown) => ({
+        returning: (_columns: unknown) => doDelete(true),
+      }),
+      // .returning(...) — no where clause → delete everything
+      returning: (_columns: unknown) => doDelete(false),
+    };
+  };
+
   return {
     db: {
       select: (columns: Record<string, unknown>) => buildSelectChain(columns),
@@ -71,6 +102,7 @@ vi.mock("@workspace/db", () => {
         values: (vals: { projectId: string; triggeredAt: Date }) =>
           buildInsertChain(table, vals),
       }),
+      delete: (table: unknown) => buildDeleteChain(table),
     },
   };
 });
@@ -79,11 +111,19 @@ vi.mock("@workspace/db", () => {
 // where() mock above can look it up in the store.
 let currentWhereProjectId: string | null = null;
 
+// Track the IDs captured from the most recent notInArray() call so our
+// delete mock can filter which rows to remove.
+let currentNotInIds: string[] | null = null;
+
 vi.mock("drizzle-orm", () => ({
   eq: (_column: unknown, value: string) => {
     currentWhereProjectId = value;
     // Return a sentinel object — our mock db.where() ignores it.
     return { __eq: value };
+  },
+  notInArray: (_column: unknown, values: string[]) => {
+    currentNotInIds = values;
+    return { __notInArray: values };
   },
 }));
 
@@ -119,6 +159,7 @@ describe("WebhookDebounceRepository — timestamp expiry", () => {
     repo = new (WebhookDebounceRepository as any)();
     store.clear();
     currentWhereProjectId = null;
+    currentNotInIds = null;
     vi.useRealTimers();
   });
 
@@ -262,6 +303,7 @@ describe("WebhookDebounceRepository — multi-instance concurrency", () => {
     repoB = new (WebhookDebounceRepository as any)();
     store.clear();
     currentWhereProjectId = null;
+    currentNotInIds = null;
     vi.useRealTimers();
   });
 
@@ -404,6 +446,7 @@ describe("WebhookDebounceRepository — interleaved delete", () => {
     repo = new (WebhookDebounceRepository as any)();
     store.clear();
     currentWhereProjectId = null;
+    currentNotInIds = null;
     vi.useRealTimers();
   });
 
@@ -476,5 +519,154 @@ describe("WebhookDebounceRepository — interleaved delete", () => {
     } finally {
       (db as any).insert = originalInsert;
     }
+  });
+});
+
+// ─── pruneOrphaned tests ──────────────────────────────────────────────────────
+//
+// These tests verify that pruneOrphaned() correctly removes rows for project
+// IDs that no longer exist while leaving live rows untouched.
+//
+// Tests
+// ─────
+//  13. Orphaned rows are deleted; live rows are untouched.
+//  14. No rows are deleted when every row's project still exists.
+//  15. All rows are deleted when existingProjectIds is empty (no projects left).
+//  16. No rows are deleted when the table is already empty.
+//  17. Fail-open: pruneOrphaned returns 0 and does not throw on a DB error.
+//  18. Concurrent safety: a markTriggered during pruneOrphaned leaves one
+//      consistent row for the live project.
+
+describe("WebhookDebounceRepository — pruneOrphaned", () => {
+  let repo: WebhookDebounceRepository;
+
+  const WINDOW_MS = 5_000;
+
+  beforeEach(() => {
+    repo = new (WebhookDebounceRepository as any)();
+    store.clear();
+    currentWhereProjectId = null;
+    currentNotInIds = null;
+    vi.useRealTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // ── 13. Orphaned rows deleted; live rows untouched ────────────────────────────
+
+  it("deletes orphaned rows and leaves live rows untouched", async () => {
+    vi.useFakeTimers();
+
+    // Seed three projects
+    await repo.markTriggered("proj-live");
+    await repo.markTriggered("proj-orphan-1");
+    await repo.markTriggered("proj-orphan-2");
+    expect(store.size).toBe(3);
+
+    // Only proj-live still exists
+    const deleted = await repo.pruneOrphaned(["proj-live"]);
+
+    // Two orphaned rows removed, one live row preserved
+    expect(deleted).toBe(2);
+    expect(store.has("proj-live")).toBe(true);
+    expect(store.has("proj-orphan-1")).toBe(false);
+    expect(store.has("proj-orphan-2")).toBe(false);
+  });
+
+  // ── 14. No deletions when every project still exists ─────────────────────────
+
+  it("deletes nothing when every debounce row belongs to an existing project", async () => {
+    vi.useFakeTimers();
+
+    await repo.markTriggered("proj-a");
+    await repo.markTriggered("proj-b");
+    expect(store.size).toBe(2);
+
+    const deleted = await repo.pruneOrphaned(["proj-a", "proj-b"]);
+
+    expect(deleted).toBe(0);
+    expect(store.size).toBe(2);
+  });
+
+  // ── 15. Empty existingProjectIds deletes all rows ─────────────────────────────
+
+  it("deletes all rows when existingProjectIds is empty (no projects remain)", async () => {
+    vi.useFakeTimers();
+
+    await repo.markTriggered("proj-x");
+    await repo.markTriggered("proj-y");
+    expect(store.size).toBe(2);
+
+    const deleted = await repo.pruneOrphaned([]);
+
+    expect(deleted).toBe(2);
+    expect(store.size).toBe(0);
+  });
+
+  // ── 16. Empty table is a no-op ────────────────────────────────────────────────
+
+  it("returns 0 and does not error when the table is already empty", async () => {
+    expect(store.size).toBe(0);
+
+    const deleted = await repo.pruneOrphaned(["proj-does-not-matter"]);
+
+    expect(deleted).toBe(0);
+    expect(store.size).toBe(0);
+  });
+
+  // ── 17. Fail-open: DB error returns 0 without throwing ───────────────────────
+
+  it("returns 0 and does not throw when the DB delete throws", async () => {
+    vi.useFakeTimers();
+
+    await repo.markTriggered("proj-err");
+    expect(store.size).toBe(1);
+
+    // Override delete to throw
+    const { db } = await import("@workspace/db");
+    const originalDelete = (db as any).delete;
+    (db as any).delete = () => {
+      throw new Error("DB connection refused during DELETE");
+    };
+
+    try {
+      const deleted = await repo.pruneOrphaned([]);
+      // Must not throw and must return 0 (fail-open)
+      expect(deleted).toBe(0);
+    } finally {
+      (db as any).delete = originalDelete;
+    }
+  });
+
+  // ── 18. Concurrent safety: markTriggered during pruneOrphaned ─────────────────
+  //
+  // Simulate the race where a live project's markTriggered write happens
+  // concurrently with pruneOrphaned.  Because the in-memory mock is
+  // synchronous, we verify the post-condition: after both complete, the live
+  // project has exactly one row and the orphaned project has been removed.
+
+  it("leaves one consistent row when markTriggered races with pruneOrphaned", async () => {
+    vi.useFakeTimers();
+
+    // Seed an orphaned project and a live project
+    await repo.markTriggered("proj-orphan");
+    await repo.markTriggered("proj-live");
+    expect(store.size).toBe(2);
+
+    // Both operations run concurrently
+    await Promise.all([
+      repo.pruneOrphaned(["proj-live"]),
+      repo.markTriggered("proj-live"),
+    ]);
+
+    // Orphaned row is gone; live project has exactly one consistent row
+    expect(store.has("proj-orphan")).toBe(false);
+    expect(store.has("proj-live")).toBe(true);
+    expect([...store.keys()].filter((k) => k === "proj-live")).toHaveLength(1);
+
+    // Live project's row is within the debounce window
+    expect(await repo.isDebounced("proj-live", WINDOW_MS)).toBe(true);
   });
 });

@@ -10,6 +10,7 @@ import { ProcessLivenessCheck, MemoryHealthCheck } from "./core/health/health-ch
 import { intelligenceService } from "./intelligence/intelligence-service";
 import { startGitHubSyncPoller } from "./intelligence/github-sync-poller";
 import { startDeliveryLogPruner } from "./repository-connector/delivery-log-pruner";
+import { startDebouncePruner } from "./repository-connector/webhook-debounce-pruner";
 import { knowledgeGraphService } from "./knowledge-graph/knowledge-graph-service";
 import { aiEngineService } from "./ai-engine/ai-engine-service";
 import { workflowEngineService } from "./workflow-engine/workflow-engine-service";
@@ -113,6 +114,9 @@ const server = app.listen(port, async (err?: Error) => {
 
   // Start delivery log pruner (runs on startup + every 24 h)
   startDeliveryLogPruner();
+
+  // Start debounce pruner — removes orphaned rows for deleted projects
+  startDebouncePruner();
 
   logger.info({ port }, "Server listening");
 
