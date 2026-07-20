@@ -23,6 +23,47 @@ import { logger } from "../../lib/logger";
 
 const router = Router();
 
+// ─── Debounce guard ───────────────────────────────────────────────────────────
+
+/**
+ * How long (ms) to suppress a second analysis trigger for the same projectId.
+ * Overridable via WEBHOOK_DEBOUNCE_MS env var (e.g. for tests).
+ */
+const DEBOUNCE_WINDOW_MS = Number(process.env.WEBHOOK_DEBOUNCE_MS ?? 5_000);
+
+/**
+ * In-memory record of the last time we dispatched an analysis for each
+ * projectId.  Keyed by projectId, value is `Date.now()` at dispatch time.
+ *
+ * This is intentionally process-local: it guards against back-to-back rapid
+ * pushes that arrive within the same Node.js process.  Horizontal scaling
+ * (multiple API-server instances) is outside its scope — the 30-minute poller
+ * provides the safety net there.
+ */
+const recentTriggers = new Map<string, number>();
+
+/**
+ * Returns true if an analysis was already triggered for `projectId` within
+ * the debounce window, and false otherwise.
+ *
+ * Also evicts any entries that have aged past the window to keep the map
+ * from growing unboundedly over a long-running process.
+ */
+function isDebounced(projectId: string): boolean {
+  const now = Date.now();
+  // Evict stale entries on each check (cheap — map stays tiny in practice)
+  for (const [id, ts] of recentTriggers) {
+    if (now - ts > DEBOUNCE_WINDOW_MS) recentTriggers.delete(id);
+  }
+  const last = recentTriggers.get(projectId);
+  return last !== undefined && now - last <= DEBOUNCE_WINDOW_MS;
+}
+
+/** Record that we just triggered an analysis for `projectId`. */
+function markTriggered(projectId: string): void {
+  recentTriggers.set(projectId, Date.now());
+}
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 /**
@@ -238,34 +279,52 @@ router.post(
       data: { projectIds: triggeredProjectIds },
     });
 
-    // Fire-and-forget (GitHub does not wait for analysis to finish).
+    // Run analyses in the background — GitHub does not wait for them.
+    // Each project is checked against an in-process debounce guard so that
+    // two rapid pushes arriving within DEBOUNCE_WINDOW_MS (default 5 s) do
+    // not both enqueue a full analysis.
+    //
     // IMPORTANT: lastKnownSha is only advanced AFTER triggerAnalysis resolves
-    // successfully.  If the trigger fails (or the process crashes before it
-    // completes) the SHA stays at its previous value, so the 30-minute poller
-    // will detect the new commit on its next cycle and catch the missed push.
+    // successfully (and is awaited, not fire-and-forget).  If the trigger
+    // fails the SHA stays at its previous value, so the 30-minute poller will
+    // detect the new commit on its next cycle and catch the missed push.
     for (const { repo } of toTrigger) {
-      intelligenceService
-        .triggerAnalysis(repo.projectId)
-        .then((): Promise<void> | void => {
-          // Analysis successfully initiated — mark SHA so the poller skips it
-          if (!pushedSha) return;
-          return repositoryRepository
-            .updateSyncInfo(repo.id, pushedSha, new Date())
-            .catch((err) => {
+      if (isDebounced(repo.projectId)) {
+        logger.info(
+          { projectId: repo.projectId, windowMs: DEBOUNCE_WINDOW_MS },
+          "GitHub webhook: analysis trigger debounced — another push was processed within the debounce window",
+        );
+        continue;
+      }
+
+      // Mark as triggered BEFORE the async work so a second delivery that
+      // arrives while analysis is in-flight is also suppressed.
+      markTriggered(repo.projectId);
+
+      void (async () => {
+        try {
+          await intelligenceService.triggerAnalysis(repo.projectId);
+
+          // Analysis successfully initiated — persist SHA so the poller skips it
+          if (pushedSha) {
+            try {
+              await repositoryRepository.updateSyncInfo(repo.id, pushedSha, new Date());
+            } catch (err) {
               logger.warn(
                 { err, repoId: repo.id },
                 "GitHub webhook: analysis triggered but failed to persist lastKnownSha — poller may re-trigger",
               );
-            });
-        })
-        .catch((err) => {
-          // Analysis trigger failed — SHA intentionally not updated so the poller
-          // will catch this commit within 30 minutes
+            }
+          }
+        } catch (err) {
+          // Analysis trigger failed — SHA intentionally not updated so the
+          // poller will retry within 30 minutes
           logger.error(
             { err, projectId: repo.projectId },
             "GitHub webhook: failed to trigger analysis — poller will retry within 30 min",
           );
-        });
+        }
+      })();
     }
   },
 );
