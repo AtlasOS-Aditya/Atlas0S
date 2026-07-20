@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, lt, or } from "drizzle-orm";
 import { v4 as uuidv4 } from "uuid";
 import { db } from "@workspace/db";
 import { repositories } from "@workspace/db/schema";
@@ -108,6 +108,33 @@ export class RepositoryRepository {
       .update(repositories)
       .set({ lastKnownSha: sha, lastSyncedAt: syncedAt, updatedAt: new Date() })
       .where(eq(repositories.id, id));
+  }
+
+  /**
+   * Advance `lastKnownSha` forward only — never backward.
+   *
+   * The UPDATE is guarded by `WHERE lastSyncedAt IS NULL OR lastSyncedAt < syncedAt`
+   * so that a GitHub re-delivery of an older push (e.g. a retry after a timeout)
+   * that arrives after a newer push has already been stored will be silently
+   * ignored rather than overwriting the later SHA.
+   *
+   * Use this in place of `updateSyncInfo` wherever the caller cannot guarantee
+   * that deliveries arrive in chronological order.
+   */
+  async advanceSyncInfo(
+    id: string,
+    sha: string,
+    syncedAt: Date,
+  ): Promise<void> {
+    await db
+      .update(repositories)
+      .set({ lastKnownSha: sha, lastSyncedAt: syncedAt, updatedAt: new Date() })
+      .where(
+        and(
+          eq(repositories.id, id),
+          or(isNull(repositories.lastSyncedAt), lt(repositories.lastSyncedAt, syncedAt)),
+        ),
+      );
   }
 
   /**

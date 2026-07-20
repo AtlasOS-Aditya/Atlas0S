@@ -2,10 +2,10 @@
  * Webhook handler — unit tests
  *
  * Validates that:
- *  1. updateSyncInfo is called with payload.after on a successful accepted push
- *  2. updateSyncInfo is NOT called when payload.after is absent/null
- *  3. updateSyncInfo is NOT called when signature verification fails
- *  4. updateSyncInfo is NOT called when triggerAnalysis rejects
+ *  1. advanceSyncInfo is called with payload.after on a successful accepted push
+ *  2. advanceSyncInfo is NOT called when payload.after is absent/null
+ *  3. advanceSyncInfo is NOT called when signature verification fails
+ *  4. advanceSyncInfo is NOT called when triggerAnalysis rejects
  *  5. record() is called with status "rejected" and a specific reason string
  *     when HMAC verification fails (signature mismatch)
  *  6. record() is called with status "rejected" and a specific reason string
@@ -15,8 +15,10 @@
  *  8. The debounce guard allows a new trigger once the window has elapsed
  *  9. Known limitation: the debounce Map is cleared on process restart;
  *     the 30-min poller is the accepted cross-restart safety net
- * 10. updateSyncInfo IS called with the latest SHA even when a push is debounced
- *     so the second commit is never silently lost (task #22)
+ * 10. advanceSyncInfo IS called with the latest SHA even when a push is debounced
+ *     so the second commit is never silently lost
+ * 11. A re-delivered older payload does NOT overwrite a newer SHA because
+ *     advanceSyncInfo carries a WHERE lastSyncedAt < :syncedAt guard
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import crypto from "node:crypto";
@@ -27,14 +29,14 @@ import request from "supertest";
 
 const {
   findAllByOwnerAndName,
-  updateSyncInfo,
+  advanceSyncInfo,
   record,
   triggerAnalysis,
   isDebounced,
   markTriggered,
 } = vi.hoisted(() => ({
   findAllByOwnerAndName: vi.fn(),
-  updateSyncInfo: vi.fn().mockResolvedValue(undefined),
+  advanceSyncInfo: vi.fn().mockResolvedValue(undefined),
   record: vi.fn().mockResolvedValue(undefined),
   triggerAnalysis: vi.fn().mockResolvedValue(undefined),
   // Default: not debounced (allow triggers through)
@@ -43,7 +45,7 @@ const {
 }));
 
 vi.mock("../../repository-connector/repository-repository", () => ({
-  repositoryRepository: { findAllByOwnerAndName, updateSyncInfo },
+  repositoryRepository: { findAllByOwnerAndName, advanceSyncInfo },
 }));
 
 vi.mock("../../repository-connector/webhook-delivery-repository", () => ({
@@ -82,6 +84,11 @@ function makePayload(opts: {
   name?: string;
   ref?: string;
   after?: string | null;
+  /** ISO-8601 timestamp for head_commit.timestamp (event time). Defaults to a
+   *  fixed value so tests that expect advanceSyncInfo to be called still work
+   *  without having to specify a timestamp explicitly. Pass `null` to omit the
+   *  head_commit block entirely (simulates a push payload without a commit). */
+  headCommitTimestamp?: string | null;
 }) {
   const payload: Record<string, unknown> = {
     ref: opts.ref ?? "refs/heads/main",
@@ -91,6 +98,16 @@ function makePayload(opts: {
     },
   };
   if (opts.after !== undefined) payload.after = opts.after;
+
+  // Include head_commit.timestamp by default; pass null to omit it
+  const ts =
+    opts.headCommitTimestamp !== undefined
+      ? opts.headCommitTimestamp
+      : "2024-01-01T12:00:00Z"; // stable default
+  if (ts !== null) {
+    payload.head_commit = { timestamp: ts };
+  }
+
   return payload;
 }
 
@@ -135,7 +152,7 @@ describe("POST /api/v1/webhooks/github — SHA tracking", () => {
     vi.clearAllMocks();
   });
 
-  it("calls updateSyncInfo with payload.after after a successful accepted push", async () => {
+  it("calls advanceSyncInfo with payload.after after a successful accepted push", async () => {
     const PUSHED_SHA = "abc123def456abc123def456abc123def456abc1";
     findAllByOwnerAndName.mockResolvedValue([makeRepoMatch()]);
     triggerAnalysis.mockResolvedValue(undefined);
@@ -152,16 +169,16 @@ describe("POST /api/v1/webhooks/github — SHA tracking", () => {
       .expect(202);
 
     // Let the fire-and-forget promise chain settle
-    await vi.waitFor(() => expect(updateSyncInfo).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(advanceSyncInfo).toHaveBeenCalledTimes(1));
 
-    expect(updateSyncInfo).toHaveBeenCalledWith(
+    expect(advanceSyncInfo).toHaveBeenCalledWith(
       "repo-1",
       PUSHED_SHA,
       expect.any(Date),
     );
   });
 
-  it("does NOT call updateSyncInfo when payload.after is absent", async () => {
+  it("does NOT call advanceSyncInfo when payload.after is absent", async () => {
     findAllByOwnerAndName.mockResolvedValue([makeRepoMatch()]);
     triggerAnalysis.mockResolvedValue(undefined);
 
@@ -179,13 +196,13 @@ describe("POST /api/v1/webhooks/github — SHA tracking", () => {
       .send(body)
       .expect(202);
 
-    // Give micro-tasks time to settle; updateSyncInfo must remain uncalled
+    // Give micro-tasks time to settle; advanceSyncInfo must remain uncalled
     await new Promise((r) => setTimeout(r, 20));
 
-    expect(updateSyncInfo).not.toHaveBeenCalled();
+    expect(advanceSyncInfo).not.toHaveBeenCalled();
   });
 
-  it("does NOT call updateSyncInfo when payload.after is null", async () => {
+  it("does NOT call advanceSyncInfo when payload.after is null", async () => {
     findAllByOwnerAndName.mockResolvedValue([makeRepoMatch()]);
     triggerAnalysis.mockResolvedValue(undefined);
 
@@ -202,10 +219,10 @@ describe("POST /api/v1/webhooks/github — SHA tracking", () => {
 
     await new Promise((r) => setTimeout(r, 20));
 
-    expect(updateSyncInfo).not.toHaveBeenCalled();
+    expect(advanceSyncInfo).not.toHaveBeenCalled();
   });
 
-  it("does NOT call updateSyncInfo when signature verification fails", async () => {
+  it("does NOT call advanceSyncInfo when signature verification fails", async () => {
     findAllByOwnerAndName.mockResolvedValue([makeRepoMatch()]);
 
     const body = JSON.stringify(makePayload({ after: "deadbeef" }));
@@ -220,11 +237,11 @@ describe("POST /api/v1/webhooks/github — SHA tracking", () => {
       .send(body)
       .expect(403);
 
-    expect(updateSyncInfo).not.toHaveBeenCalled();
+    expect(advanceSyncInfo).not.toHaveBeenCalled();
     expect(triggerAnalysis).not.toHaveBeenCalled();
   });
 
-  it("does NOT call updateSyncInfo when triggerAnalysis rejects", async () => {
+  it("does NOT call advanceSyncInfo when triggerAnalysis rejects", async () => {
     const PUSHED_SHA = "failsha000111222333444555666777888999aaa";
     findAllByOwnerAndName.mockResolvedValue([makeRepoMatch()]);
     triggerAnalysis.mockRejectedValue(new Error("service unavailable"));
@@ -243,7 +260,7 @@ describe("POST /api/v1/webhooks/github — SHA tracking", () => {
     // Give the rejection path time to settle
     await new Promise((r) => setTimeout(r, 20));
 
-    expect(updateSyncInfo).not.toHaveBeenCalled();
+    expect(advanceSyncInfo).not.toHaveBeenCalled();
   });
 });
 
@@ -514,15 +531,20 @@ describe("POST /api/v1/webhooks/github — debounce guard", () => {
 describe("POST /api/v1/webhooks/github — debounced push SHA persistence", () => {
   /**
    * When a second push arrives within the debounce window, analysis is skipped
-   * but the second commit's SHA must still be persisted via updateSyncInfo.
+   * but the second commit's SHA must still be persisted via advanceSyncInfo.
    *
    * Without this fix the second SHA would be silently dropped: the DB would
    * still hold the first push's SHA, so neither the webhook handler nor the
    * 30-minute poller would know that a newer commit exists.
    *
-   * With the fix, updateSyncInfo is called for debounced pushes too, advancing
+   * With the fix, advanceSyncInfo is called for debounced pushes too, advancing
    * lastKnownSha to the second commit immediately.  The poller, on its next
    * cycle, sees lastKnownSha === currentSha and correctly skips re-triggering.
+   *
+   * advanceSyncInfo also carries a WHERE lastSyncedAt < :syncedAt guard so that
+   * a GitHub re-delivery of an older push (retry after timeout) that arrives
+   * after a newer push is already stored will be silently ignored rather than
+   * overwriting the later SHA.
    */
   const app = buildApp();
 
@@ -555,12 +577,12 @@ describe("POST /api/v1/webhooks/github — debounced push SHA persistence", () =
 
     // Wait for fire-and-forget to settle: analysis triggered, SHA_1 stored
     await vi.waitFor(() =>
-      expect(updateSyncInfo).toHaveBeenCalledWith("repo-dedup-sha", SHA_1, expect.any(Date)),
+      expect(advanceSyncInfo).toHaveBeenCalledWith("repo-dedup-sha", SHA_1, expect.any(Date)),
     );
     expect(triggerAnalysis).toHaveBeenCalledTimes(1);
 
     // Reset call counts before push #2 to isolate assertions
-    updateSyncInfo.mockClear();
+    advanceSyncInfo.mockClear();
     triggerAnalysis.mockClear();
     markTriggered.mockClear();
 
@@ -579,23 +601,23 @@ describe("POST /api/v1/webhooks/github — debounced push SHA persistence", () =
 
     // Analysis must be suppressed for the debounced push…
     await vi.waitFor(() =>
-      expect(updateSyncInfo).toHaveBeenCalledWith("repo-dedup-sha", SHA_2, expect.any(Date)),
+      expect(advanceSyncInfo).toHaveBeenCalledWith("repo-dedup-sha", SHA_2, expect.any(Date)),
     );
     expect(triggerAnalysis).not.toHaveBeenCalled();
 
     // …but the latest SHA must still be persisted so it is never silently lost
-    expect(updateSyncInfo).toHaveBeenCalledTimes(1);
-    expect(updateSyncInfo).toHaveBeenCalledWith(
+    expect(advanceSyncInfo).toHaveBeenCalledTimes(1);
+    expect(advanceSyncInfo).toHaveBeenCalledWith(
       "repo-dedup-sha",
       SHA_2,
       expect.any(Date),
     );
   });
 
-  it("does NOT call updateSyncInfo for a debounced push when payload.after is absent", async () => {
+  it("does NOT call advanceSyncInfo for a debounced push when payload.after is absent", async () => {
     /**
      * If the debounced payload has no SHA there is nothing to persist — the
-     * handler must not call updateSyncInfo with undefined/null.
+     * handler must not call advanceSyncInfo with undefined/null.
      */
     isDebounced.mockResolvedValueOnce(true);
     const match = makeRepoMatch("repo-dedup-nosha", "proj-dedup-nosha");
@@ -616,7 +638,7 @@ describe("POST /api/v1/webhooks/github — debounced push SHA persistence", () =
 
     await new Promise((r) => setTimeout(r, 30));
 
-    expect(updateSyncInfo).not.toHaveBeenCalled();
+    expect(advanceSyncInfo).not.toHaveBeenCalled();
     expect(triggerAnalysis).not.toHaveBeenCalled();
   });
 
@@ -640,9 +662,9 @@ describe("POST /api/v1/webhooks/github — debounced push SHA persistence", () =
       .mockResolvedValueOnce(false) // push #1 — allowed
       .mockResolvedValueOnce(true); // push #2 — debounced
 
-    // Track the SHA values passed to updateSyncInfo in order
+    // Track the SHA values passed to advanceSyncInfo in order
     const storedShas: string[] = [];
-    updateSyncInfo.mockImplementation((_id: string, sha: string) => {
+    advanceSyncInfo.mockImplementation((_id: string, sha: string) => {
       storedShas.push(sha);
       return Promise.resolve();
     });
@@ -671,7 +693,7 @@ describe("POST /api/v1/webhooks/github — debounced push SHA persistence", () =
     ]);
 
     // Both SHAs must be persisted
-    await vi.waitFor(() => expect(updateSyncInfo).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(advanceSyncInfo).toHaveBeenCalledTimes(2));
 
     // The last stored SHA must be SHA_B (the second push's commit)
     expect(storedShas).toContain(SHA_A);
@@ -680,5 +702,131 @@ describe("POST /api/v1/webhooks/github — debounced push SHA persistence", () =
 
     // Analysis only triggered once (for push #1)
     expect(triggerAnalysis).toHaveBeenCalledTimes(1);
+  });
+
+  it("does NOT call advanceSyncInfo for a debounced push when head_commit.timestamp is absent", async () => {
+    /**
+     * If the payload has no head_commit.timestamp the handler cannot determine
+     * event order, so it skips the SHA update entirely (same safety contract as
+     * missing `after`).
+     */
+    isDebounced.mockResolvedValueOnce(true);
+    const match = makeRepoMatch("repo-dedup-nots", "proj-dedup-nots");
+    findAllByOwnerAndName.mockResolvedValue([match]);
+
+    // headCommitTimestamp: null omits the head_commit block entirely
+    const body = JSON.stringify(
+      makePayload({ after: "sha-no-ts-aaa", headCommitTimestamp: null }),
+    );
+    const sig = signPayload(body, SECRET);
+
+    await request(app)
+      .post("/api/v1/webhooks/github")
+      .set("x-github-event", "push")
+      .set("x-hub-signature-256", sig)
+      .set("content-type", "application/json")
+      .send(body)
+      .expect(202);
+
+    await new Promise((r) => setTimeout(r, 30));
+
+    expect(advanceSyncInfo).not.toHaveBeenCalled();
+    expect(triggerAnalysis).not.toHaveBeenCalled();
+  });
+
+  it("a re-delivered older payload does NOT overwrite a newer SHA", async () => {
+    /**
+     * Core regression test for this task.
+     *
+     * Scenario: GitHub re-delivers an older push (e.g. a retry after a timeout)
+     * that arrives AFTER a newer push has already been processed and stored.
+     *
+     *   t=0   Push A (SHA_NEW, head_commit.timestamp=T_NEW) arrives — accepted
+     *         advanceSyncInfo called → DB stores SHA_NEW, lastSyncedAt=T_NEW
+     *   t=60s GitHub re-delivers Push B (SHA_OLD, head_commit.timestamp=T_OLD)
+     *         — T_OLD < T_NEW (older commit)
+     *         advanceSyncInfo IS still called (handler correctly delegates)
+     *         but WHERE lastSyncedAt (T_NEW) < T_OLD is FALSE → DB unchanged
+     *         storedSha remains SHA_NEW ✓
+     *
+     * The handler now passes head_commit.timestamp (event time) as syncedAt
+     * rather than new Date() (wall-clock processing time).  A re-delivery of
+     * an older push therefore carries the same older timestamp it always had,
+     * which is smaller than the already-stored T_NEW — the WHERE guard rejects it
+     * regardless of when the re-delivery arrives.
+     */
+    const T_OLD = "2024-01-01T11:59:00Z"; // older commit — the push that gets re-delivered
+    const T_NEW = "2024-01-01T12:01:00Z"; // newer commit — stored first
+    const SHA_NEW = "newsha1111111111111111111111111111111111";
+    const SHA_OLD = "oldsha2222222222222222222222222222222222";
+
+    const match = makeRepoMatch("repo-out-of-order", "proj-out-of-order");
+    findAllByOwnerAndName.mockResolvedValue([match]);
+    triggerAnalysis.mockResolvedValue(undefined);
+
+    // Simulate the WHERE guard: only advance if syncedAt is strictly newer than
+    // what is already stored — mirroring `WHERE lastSyncedAt < :syncedAt`.
+    let storedSha: string | null = null;
+    let storedAt: Date | null = null;
+    advanceSyncInfo.mockImplementation((_id: string, sha: string, syncedAt: Date) => {
+      if (!storedAt || syncedAt > storedAt) {
+        storedSha = sha;
+        storedAt = syncedAt;
+      }
+      return Promise.resolve();
+    });
+
+    // ── Push A: newer commit (T_NEW) — not debounced → stored ────────────────
+    isDebounced.mockResolvedValueOnce(false);
+    const body1 = JSON.stringify(
+      makePayload({ after: SHA_NEW, headCommitTimestamp: T_NEW }),
+    );
+    const sig1 = signPayload(body1, SECRET);
+
+    await request(app)
+      .post("/api/v1/webhooks/github")
+      .set("x-github-event", "push")
+      .set("x-hub-signature-256", sig1)
+      .set("content-type", "application/json")
+      .send(body1)
+      .expect(202);
+
+    await vi.waitFor(() => expect(advanceSyncInfo).toHaveBeenCalledTimes(1));
+    expect(storedSha).toBe(SHA_NEW);
+    expect(storedAt).toEqual(new Date(T_NEW));
+    advanceSyncInfo.mockClear();
+    triggerAnalysis.mockClear();
+
+    // ── Push B re-delivery: older commit (T_OLD) — debounced, arrives later ──
+    // The payload still carries T_OLD as head_commit.timestamp (event time).
+    // new Date(T_OLD) < storedAt (T_NEW) → WHERE guard rejects → SHA_NEW stays.
+    isDebounced.mockResolvedValueOnce(true);
+    const body2 = JSON.stringify(
+      makePayload({ after: SHA_OLD, headCommitTimestamp: T_OLD }),
+    );
+    const sig2 = signPayload(body2, SECRET);
+
+    await request(app)
+      .post("/api/v1/webhooks/github")
+      .set("x-github-event", "push")
+      .set("x-hub-signature-256", sig2)
+      .set("content-type", "application/json")
+      .send(body2)
+      .expect(202);
+
+    // advanceSyncInfo IS called — the webhook correctly delegates to the guard
+    await vi.waitFor(() => expect(advanceSyncInfo).toHaveBeenCalledTimes(1));
+    expect(advanceSyncInfo).toHaveBeenCalledWith(
+      "repo-out-of-order",
+      SHA_OLD,
+      new Date(T_OLD), // handler passes head_commit.timestamp, not new Date()
+    );
+
+    // The WHERE guard rejected the older event time — stored SHA is unchanged
+    expect(storedSha).toBe(SHA_NEW);
+    expect(storedAt).toEqual(new Date(T_NEW));
+
+    // triggerAnalysis must NOT have been called (re-delivery was debounced)
+    expect(triggerAnalysis).not.toHaveBeenCalled();
   });
 });

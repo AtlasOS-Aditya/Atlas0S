@@ -134,6 +134,7 @@ router.post(
       ref?: string;
       after?: string;
       repository?: { name?: string; owner?: { login?: string } };
+      head_commit?: { timestamp?: string };
     };
     try {
       payload = JSON.parse(rawBody.toString("utf8"));
@@ -146,6 +147,16 @@ router.post(
     const repoName = payload.repository?.name;
     const ref = payload.ref; // e.g. "refs/heads/main"
     const pushedSha = payload.after ?? null; // HEAD commit SHA of the push
+
+    // Use the HEAD commit's own timestamp (event time) as syncedAt rather than
+    // wall-clock processing time.  This ensures the advanceSyncInfo guard
+    // compares monotonically increasing commit times: a GitHub re-delivery of
+    // an older push carries the same (older) head_commit.timestamp, so the
+    // WHERE lastSyncedAt < syncedAt clause correctly rejects it even though the
+    // re-delivery arrives later in wall-clock time.
+    const headCommitTs = payload.head_commit?.timestamp;
+    const pushEventTime = headCommitTs ? new Date(headCommitTs) : null;
+
     const repoFullName = repoOwner && repoName ? `${repoOwner}/${repoName}` : "unknown/unknown";
 
     if (!repoOwner || !repoName || !ref) {
@@ -295,9 +306,9 @@ router.post(
           //   a) the 30-minute poller sees the correct baseline on its next
           //      cycle and doesn't mistake the debounced commit for "unseen", and
           //   b) a subsequent accepted push can compare against the right SHA.
-          if (pushedSha) {
+          if (pushedSha && pushEventTime) {
             try {
-              await repositoryRepository.updateSyncInfo(repo.id, pushedSha, new Date());
+              await repositoryRepository.advanceSyncInfo(repo.id, pushedSha, pushEventTime);
             } catch (err) {
               logger.warn(
                 { err, repoId: repo.id },
@@ -317,9 +328,9 @@ router.post(
           await intelligenceService.triggerAnalysis(repo.projectId);
 
           // Analysis successfully initiated — persist SHA so the poller skips it
-          if (pushedSha) {
+          if (pushedSha && pushEventTime) {
             try {
-              await repositoryRepository.updateSyncInfo(repo.id, pushedSha, new Date());
+              await repositoryRepository.advanceSyncInfo(repo.id, pushedSha, pushEventTime);
             } catch (err) {
               logger.warn(
                 { err, repoId: repo.id },
