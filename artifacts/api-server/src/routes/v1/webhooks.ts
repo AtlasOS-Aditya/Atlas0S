@@ -291,6 +291,20 @@ router.post(
             { projectId: repo.projectId, windowMs: DEBOUNCE_WINDOW_MS },
             "GitHub webhook: analysis trigger debounced — another push was processed within the debounce window",
           );
+          // Even though analysis is skipped, always persist the latest SHA so:
+          //   a) the 30-minute poller sees the correct baseline on its next
+          //      cycle and doesn't mistake the debounced commit for "unseen", and
+          //   b) a subsequent accepted push can compare against the right SHA.
+          if (pushedSha) {
+            try {
+              await repositoryRepository.updateSyncInfo(repo.id, pushedSha, new Date());
+            } catch (err) {
+              logger.warn(
+                { err, repoId: repo.id },
+                "GitHub webhook: debounced push — failed to persist lastKnownSha — poller will catch mismatch",
+              );
+            }
+          }
           return;
         }
 

@@ -15,6 +15,8 @@
  *  8. The debounce guard allows a new trigger once the window has elapsed
  *  9. Known limitation: the debounce Map is cleared on process restart;
  *     the 30-min poller is the accepted cross-restart safety net
+ * 10. updateSyncInfo IS called with the latest SHA even when a push is debounced
+ *     so the second commit is never silently lost (task #22)
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import crypto from "node:crypto";
@@ -504,5 +506,179 @@ describe("POST /api/v1/webhooks/github — debounce guard", () => {
       .expect(202);
 
     await vi.waitFor(() => expect(triggerAnalysis).toHaveBeenCalledTimes(1));
+  });
+});
+
+// ─── Debounced push SHA persistence tests ─────────────────────────────────────
+
+describe("POST /api/v1/webhooks/github — debounced push SHA persistence", () => {
+  /**
+   * When a second push arrives within the debounce window, analysis is skipped
+   * but the second commit's SHA must still be persisted via updateSyncInfo.
+   *
+   * Without this fix the second SHA would be silently dropped: the DB would
+   * still hold the first push's SHA, so neither the webhook handler nor the
+   * 30-minute poller would know that a newer commit exists.
+   *
+   * With the fix, updateSyncInfo is called for debounced pushes too, advancing
+   * lastKnownSha to the second commit immediately.  The poller, on its next
+   * cycle, sees lastKnownSha === currentSha and correctly skips re-triggering.
+   */
+  const app = buildApp();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    isDebounced.mockResolvedValue(false);
+    markTriggered.mockResolvedValue(undefined);
+  });
+
+  it("persists the second push's SHA even when that push is debounced", async () => {
+    const SHA_1 = "aaa1111111111111111111111111111111111111";
+    const SHA_2 = "bbb2222222222222222222222222222222222222";
+
+    const match = makeRepoMatch("repo-dedup-sha", "proj-dedup-sha");
+    findAllByOwnerAndName.mockResolvedValue([match]);
+    triggerAnalysis.mockResolvedValue(undefined);
+
+    // ── Push #1: not debounced ───────────────────────────────────────────────
+    isDebounced.mockResolvedValueOnce(false);
+    const body1 = JSON.stringify(makePayload({ after: SHA_1 }));
+    const sig1 = signPayload(body1, SECRET);
+
+    await request(app)
+      .post("/api/v1/webhooks/github")
+      .set("x-github-event", "push")
+      .set("x-hub-signature-256", sig1)
+      .set("content-type", "application/json")
+      .send(body1)
+      .expect(202);
+
+    // Wait for fire-and-forget to settle: analysis triggered, SHA_1 stored
+    await vi.waitFor(() =>
+      expect(updateSyncInfo).toHaveBeenCalledWith("repo-dedup-sha", SHA_1, expect.any(Date)),
+    );
+    expect(triggerAnalysis).toHaveBeenCalledTimes(1);
+
+    // Reset call counts before push #2 to isolate assertions
+    updateSyncInfo.mockClear();
+    triggerAnalysis.mockClear();
+    markTriggered.mockClear();
+
+    // ── Push #2: debounced (arrives within the debounce window) ─────────────
+    isDebounced.mockResolvedValueOnce(true);
+    const body2 = JSON.stringify(makePayload({ after: SHA_2 }));
+    const sig2 = signPayload(body2, SECRET);
+
+    await request(app)
+      .post("/api/v1/webhooks/github")
+      .set("x-github-event", "push")
+      .set("x-hub-signature-256", sig2)
+      .set("content-type", "application/json")
+      .send(body2)
+      .expect(202);
+
+    // Analysis must be suppressed for the debounced push…
+    await vi.waitFor(() =>
+      expect(updateSyncInfo).toHaveBeenCalledWith("repo-dedup-sha", SHA_2, expect.any(Date)),
+    );
+    expect(triggerAnalysis).not.toHaveBeenCalled();
+
+    // …but the latest SHA must still be persisted so it is never silently lost
+    expect(updateSyncInfo).toHaveBeenCalledTimes(1);
+    expect(updateSyncInfo).toHaveBeenCalledWith(
+      "repo-dedup-sha",
+      SHA_2,
+      expect.any(Date),
+    );
+  });
+
+  it("does NOT call updateSyncInfo for a debounced push when payload.after is absent", async () => {
+    /**
+     * If the debounced payload has no SHA there is nothing to persist — the
+     * handler must not call updateSyncInfo with undefined/null.
+     */
+    isDebounced.mockResolvedValueOnce(true);
+    const match = makeRepoMatch("repo-dedup-nosha", "proj-dedup-nosha");
+    findAllByOwnerAndName.mockResolvedValue([match]);
+
+    const payload = makePayload({});
+    delete (payload as Record<string, unknown>).after;
+    const body = JSON.stringify(payload);
+    const sig = signPayload(body, SECRET);
+
+    await request(app)
+      .post("/api/v1/webhooks/github")
+      .set("x-github-event", "push")
+      .set("x-hub-signature-256", sig)
+      .set("content-type", "application/json")
+      .send(body)
+      .expect(202);
+
+    await new Promise((r) => setTimeout(r, 30));
+
+    expect(updateSyncInfo).not.toHaveBeenCalled();
+    expect(triggerAnalysis).not.toHaveBeenCalled();
+  });
+
+  it("two rapid pushes: only the first triggers analysis but both SHAs are stored in order", async () => {
+    /**
+     * Simulates the exact scenario described in the task:
+     *   t=0ms  Push #1 (SHA_A) arrives — not debounced → analysis + SHA_A stored
+     *   t=50ms Push #2 (SHA_B) arrives — debounced       → no analysis, SHA_B stored
+     *
+     * Final lastKnownSha must be SHA_B (the latest commit), not SHA_A.
+     */
+    const SHA_A = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const SHA_B = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+    const match = makeRepoMatch("repo-rapid", "proj-rapid");
+    findAllByOwnerAndName.mockResolvedValue([match]);
+    triggerAnalysis.mockResolvedValue(undefined);
+
+    // Simulate DB state: push #1 not debounced, push #2 debounced
+    isDebounced
+      .mockResolvedValueOnce(false) // push #1 — allowed
+      .mockResolvedValueOnce(true); // push #2 — debounced
+
+    // Track the SHA values passed to updateSyncInfo in order
+    const storedShas: string[] = [];
+    updateSyncInfo.mockImplementation((_id: string, sha: string) => {
+      storedShas.push(sha);
+      return Promise.resolve();
+    });
+
+    // Send both pushes back-to-back (rapid fire)
+    const body1 = JSON.stringify(makePayload({ after: SHA_A }));
+    const sig1 = signPayload(body1, SECRET);
+    const body2 = JSON.stringify(makePayload({ after: SHA_B }));
+    const sig2 = signPayload(body2, SECRET);
+
+    await Promise.all([
+      request(app)
+        .post("/api/v1/webhooks/github")
+        .set("x-github-event", "push")
+        .set("x-hub-signature-256", sig1)
+        .set("content-type", "application/json")
+        .send(body1)
+        .expect(202),
+      request(app)
+        .post("/api/v1/webhooks/github")
+        .set("x-github-event", "push")
+        .set("x-hub-signature-256", sig2)
+        .set("content-type", "application/json")
+        .send(body2)
+        .expect(202),
+    ]);
+
+    // Both SHAs must be persisted
+    await vi.waitFor(() => expect(updateSyncInfo).toHaveBeenCalledTimes(2));
+
+    // The last stored SHA must be SHA_B (the second push's commit)
+    expect(storedShas).toContain(SHA_A);
+    expect(storedShas).toContain(SHA_B);
+    expect(storedShas[storedShas.length - 1]).toBe(SHA_B);
+
+    // Analysis only triggered once (for push #1)
+    expect(triggerAnalysis).toHaveBeenCalledTimes(1);
   });
 });
