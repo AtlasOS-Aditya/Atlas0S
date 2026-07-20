@@ -128,6 +128,26 @@ export function useGenerateWebhookSecret() {
   });
 }
 
+export interface WebhookDelivery {
+  id: string;
+  repoFullName: string;
+  ref: string | null;
+  status: "accepted" | "ignored" | "rejected";
+  reason: string;
+  githubDeliveryId: string | null;
+  receivedAt: string;
+}
+
+export function useWebhookDeliveries(repoId: string | null) {
+  return useQuery<WebhookDelivery[]>({
+    queryKey: ["webhook-deliveries", repoId],
+    queryFn: () =>
+      apiFetch<WebhookDelivery[]>(`${BASE}/${repoId}/webhook-deliveries`),
+    enabled: !!repoId,
+    refetchInterval: 30_000, // Poll every 30 s so the list stays fresh
+  });
+}
+
 export function useProjectSettings(projectId: string) {
   return useQuery<{ settings: ProjectSettingsRecord | null; repository: Repository | null }>({
     queryKey: ["project-settings", projectId],

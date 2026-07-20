@@ -13,3 +13,4 @@ export * from "./repository";
 export * from "./credential";
 export * from "./project-settings";
 export * from "./deployment-runs";
+export * from "./webhook-deliveries";

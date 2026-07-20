@@ -9,10 +9,15 @@
  * POST /api/v1/repositories/:id/webhook-secret
  *   Generates (or rotates) the webhook secret for a linked repository and
  *   returns it so the user can paste it into GitHub.
+ *
+ * GET /api/v1/repositories/:id/webhook-deliveries
+ *   Returns the last 10 webhook deliveries for the given repository so users
+ *   can verify the integration is working without leaving Atlas OS.
  */
 import { Router } from "express";
 import crypto from "node:crypto";
 import { repositoryRepository } from "../../repository-connector/repository-repository";
+import { webhookDeliveryRepository } from "../../repository-connector/webhook-delivery-repository";
 import { intelligenceService } from "../../intelligence/intelligence-service";
 import { logger } from "../../lib/logger";
 
@@ -80,6 +85,7 @@ router.post(
     const rawBody: Buffer | undefined = (req as any).rawBody;
     const signatureHeader = req.headers["x-hub-signature-256"] as string | undefined;
     const eventType = req.headers["x-github-event"] as string | undefined;
+    const githubDeliveryId = req.headers["x-github-delivery"] as string | undefined;
 
     // Only handle push events
     if (eventType !== "push") {
@@ -107,6 +113,7 @@ router.post(
     const repoOwner = payload.repository?.owner?.login;
     const repoName = payload.repository?.name;
     const ref = payload.ref; // e.g. "refs/heads/main"
+    const repoFullName = repoOwner && repoName ? `${repoOwner}/${repoName}` : "unknown/unknown";
 
     if (!repoOwner || !repoName || !ref) {
       res.status(400).json({ success: false, error: "Payload missing repository or ref fields" });
@@ -122,6 +129,14 @@ router.post(
         { repoOwner, repoName },
         "GitHub webhook: no matching repository found, ignoring",
       );
+      // Record the delivery as ignored
+      void webhookDeliveryRepository.record({
+        repoFullName,
+        ref,
+        status: "ignored",
+        reason: "Repository not linked to any Atlas OS project",
+        githubDeliveryId,
+      });
       res.status(200).json({ success: true, message: "Repository not linked, ignored" });
       return;
     }
@@ -137,6 +152,14 @@ router.post(
         { repoOwner, repoName },
         "GitHub webhook: repository has no webhook secret — rejecting delivery",
       );
+      // Record as rejected before responding
+      void webhookDeliveryRepository.record({
+        repoFullName,
+        ref,
+        status: "rejected",
+        reason: "No webhook secret configured — generate one in project settings",
+        githubDeliveryId,
+      });
       res.status(403).json({
         success: false,
         error: "No webhook secret configured for this repository. Generate one in project settings.",
@@ -149,6 +172,13 @@ router.post(
         { repoOwner, repoName },
         "GitHub webhook: signature verification failed",
       );
+      void webhookDeliveryRepository.record({
+        repoFullName,
+        ref,
+        status: "rejected",
+        reason: "HMAC-SHA256 signature mismatch — secret may be out of sync with GitHub",
+        githubDeliveryId,
+      });
       res.status(403).json({ success: false, error: "Invalid webhook signature" });
       return;
     }
@@ -169,6 +199,13 @@ router.post(
         { repoOwner, repoName, pushedBranch, trackedBranches },
         "GitHub webhook: push is to a non-tracked branch, ignoring",
       );
+      void webhookDeliveryRepository.record({
+        repoFullName,
+        ref,
+        status: "ignored",
+        reason: `Push to '${pushedBranch}' — not tracking that branch (tracking: ${trackedBranches.join(", ")})`,
+        githubDeliveryId,
+      });
       res.status(200).json({
         success: true,
         message: `Push to '${pushedBranch}' ignored — not tracking that branch`,
@@ -182,6 +219,15 @@ router.post(
       { repoOwner, repoName, branch: pushedBranch, projectIds: triggeredProjectIds },
       "GitHub webhook: push detected on tracked branch — triggering analysis",
     );
+
+    // Record the accepted delivery
+    void webhookDeliveryRepository.record({
+      repoFullName,
+      ref,
+      status: "accepted",
+      reason: `Push to '${pushedBranch}' — analysis triggered for ${triggeredProjectIds.length} project(s)`,
+      githubDeliveryId,
+    });
 
     // Acknowledge GitHub synchronously; run analyses in the background
     res.status(202).json({
@@ -244,6 +290,36 @@ router.post("/repositories/:id/webhook-secret", async (req, res) => {
     });
   } catch (err) {
     logger.error({ err }, "Failed to generate webhook secret");
+    res.status(500).json({ success: false, error: String(err) });
+  }
+});
+
+// ─── GET /api/v1/repositories/:id/webhook-deliveries ─────────────────────────
+
+/**
+ * Returns the last 10 webhook deliveries for the given repository.
+ * Uses the linked repo's owner+name to look up deliveries.
+ */
+router.get("/repositories/:id/webhook-deliveries", async (req, res) => {
+  try {
+    const repo = await repositoryRepository.findById(req.params.id);
+    if (!repo) {
+      res.status(404).json({ success: false, error: "Repository not found" });
+      return;
+    }
+
+    if (!repo.repoOwner || !repo.repoName) {
+      // No GitHub repo linked yet — return empty list gracefully
+      res.status(200).json({ success: true, data: [] });
+      return;
+    }
+
+    const repoFullName = `${repo.repoOwner}/${repo.repoName}`;
+    const deliveries = await webhookDeliveryRepository.listByRepo(repoFullName, 10);
+
+    res.status(200).json({ success: true, data: deliveries });
+  } catch (err) {
+    logger.error({ err }, "Failed to fetch webhook deliveries");
     res.status(500).json({ success: false, error: String(err) });
   }
 });
