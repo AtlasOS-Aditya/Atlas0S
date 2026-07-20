@@ -46,7 +46,7 @@ export class WebhookDebounceRepository {
       if (rows.length === 0) return false;
 
       const ts = rows[0].triggeredAt;
-      if (ts == null) return false; // NULL guard: partial write / schema gap — fail-open
+      if (ts == null) return false; // NULL guard: last resort — schema enforces NOT NULL so this should never fire
 
       const elapsed = Date.now() - ts.getTime();
       return elapsed <= windowMs;
