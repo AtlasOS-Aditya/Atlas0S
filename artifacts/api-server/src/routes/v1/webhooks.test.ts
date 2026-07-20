@@ -6,6 +6,10 @@
  *  2. updateSyncInfo is NOT called when payload.after is absent/null
  *  3. updateSyncInfo is NOT called when signature verification fails
  *  4. updateSyncInfo is NOT called when triggerAnalysis rejects
+ *  5. record() is called with status "rejected" and a specific reason string
+ *     when HMAC verification fails (signature mismatch)
+ *  6. record() is called with status "rejected" and a specific reason string
+ *     when the repository has no webhook secret configured
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import crypto from "node:crypto";
@@ -224,5 +228,87 @@ describe("POST /api/v1/webhooks/github — SHA tracking", () => {
     await new Promise((r) => setTimeout(r, 20));
 
     expect(updateSyncInfo).not.toHaveBeenCalled();
+  });
+});
+
+// ─── Rejection reason tests ───────────────────────────────────────────────────
+
+describe("POST /api/v1/webhooks/github — rejection reasons", () => {
+  const app = buildApp();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("records status=rejected with a signature-mismatch reason when HMAC check fails", async () => {
+    findAllByOwnerAndName.mockResolvedValue([makeRepoMatch()]);
+
+    const body = JSON.stringify(makePayload({ after: "deadbeef" }));
+    const badSig = signPayload(body, "wrong-secret");
+
+    await request(app)
+      .post("/api/v1/webhooks/github")
+      .set("x-github-event", "push")
+      .set("x-hub-signature-256", badSig)
+      .set("content-type", "application/json")
+      .send(body)
+      .expect(403);
+
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: "rejected",
+        reason: expect.stringMatching(/signature mismatch/i),
+      }),
+    );
+  });
+
+  it("records status=rejected with a no-secret reason when the repo has no webhook secret", async () => {
+    // Override the match to have no webhookSecret
+    const matchWithoutSecret = {
+      ...makeRepoMatch(),
+      webhookSecret: null,
+    };
+    findAllByOwnerAndName.mockResolvedValue([matchWithoutSecret]);
+
+    const body = JSON.stringify(makePayload({ after: "deadbeef" }));
+    // Signature doesn't matter — we'll be rejected before verification
+
+    await request(app)
+      .post("/api/v1/webhooks/github")
+      .set("x-github-event", "push")
+      .set("x-hub-signature-256", "sha256=doesnotmatter")
+      .set("content-type", "application/json")
+      .send(body)
+      .expect(403);
+
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: "rejected",
+        reason: expect.stringMatching(/no webhook secret/i),
+      }),
+    );
+  });
+
+  it("reason field is never empty on a rejected delivery", async () => {
+    findAllByOwnerAndName.mockResolvedValue([makeRepoMatch()]);
+
+    const body = JSON.stringify(makePayload({ after: "deadbeef" }));
+    const badSig = signPayload(body, "wrong-secret");
+
+    await request(app)
+      .post("/api/v1/webhooks/github")
+      .set("x-github-event", "push")
+      .set("x-hub-signature-256", badSig)
+      .set("content-type", "application/json")
+      .send(body)
+      .expect(403);
+
+    expect(record).toHaveBeenCalledTimes(1);
+    const [call] = record.mock.calls;
+    expect(call[0].reason).toBeTruthy();
+    expect(typeof call[0].reason).toBe("string");
+    expect(call[0].reason.length).toBeGreaterThan(0);
   });
 });
