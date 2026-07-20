@@ -25,7 +25,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 // Shared state for the mocked drizzle db.  Each test gets a fresh store via
 // beforeEach so rows never bleed across tests.
 
-type DebounceRow = { triggeredAt: Date };
+type DebounceRow = { triggeredAt: Date | null };
 const store = new Map<string, DebounceRow>();
 
 // ─── Hoisted mocks ────────────────────────────────────────────────────────────
@@ -256,7 +256,23 @@ describe("WebhookDebounceRepository — timestamp expiry", () => {
     expect(pastBoundary).toBe(false);
   });
 
-  // ── 6. Fail-open: DB read error allows the trigger ───────────────────────────
+  // ── 6. NULL triggeredAt in DB row — fail-open without throwing ───────────────
+  //
+  // A schema migration gap, partial write, or manual DB edit can leave a row
+  // where triggeredAt IS NULL.  isDebounced() must not call .getTime() on null
+  // and must return false (fail-open) rather than throwing a TypeError.
+
+  it("returns false (fail-open) when the DB row has a NULL triggeredAt", async () => {
+    // Inject a row with a NULL timestamp directly into the in-memory store.
+    // The mock db.select() will return this row to isDebounced().
+    store.set("proj-null-ts", { triggeredAt: null });
+
+    // Must return false — not throw — despite the NULL timestamp.
+    const result = await repo.isDebounced("proj-null-ts", WINDOW_MS);
+    expect(result).toBe(false);
+  });
+
+  // ── 7. Fail-open: DB read error allows the trigger ───────────────────────────
 
   it("returns false (fail-open) when the DB select throws", async () => {
     // Override the select mock temporarily to throw

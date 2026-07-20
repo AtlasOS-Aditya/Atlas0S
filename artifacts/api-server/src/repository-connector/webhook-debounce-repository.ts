@@ -45,7 +45,10 @@ export class WebhookDebounceRepository {
 
       if (rows.length === 0) return false;
 
-      const elapsed = Date.now() - rows[0].triggeredAt.getTime();
+      const ts = rows[0].triggeredAt;
+      if (ts == null) return false; // NULL guard: partial write / schema gap — fail-open
+
+      const elapsed = Date.now() - ts.getTime();
       return elapsed <= windowMs;
     } catch (err) {
       logger.warn(
