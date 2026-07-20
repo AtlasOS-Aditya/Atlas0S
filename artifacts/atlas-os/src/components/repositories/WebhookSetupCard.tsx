@@ -256,34 +256,44 @@ export function WebhookSetupCard({ repository }: Props) {
                   </span>
                 </div>
               ) : (
-                <div className="rounded border overflow-hidden">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="bg-muted/40 border-b">
-                        <th className="text-left px-3 py-2 font-medium text-muted-foreground">Status</th>
-                        <th className="text-left px-3 py-2 font-medium text-muted-foreground">Branch</th>
-                        <th className="text-left px-3 py-2 font-medium text-muted-foreground hidden sm:table-cell">Reason</th>
-                        <th className="text-right px-3 py-2 font-medium text-muted-foreground">When</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {deliveries.data.map((d) => (
-                        <tr key={d.id} className="hover:bg-muted/20 transition-colors">
-                          <td className="px-3 py-2">{statusBadge(d.status)}</td>
-                          <td className="px-3 py-2 font-mono text-muted-foreground truncate max-w-[120px]">
-                            {shortRef(d.ref)}
-                          </td>
-                          <td className="px-3 py-2 text-muted-foreground hidden sm:table-cell truncate max-w-[220px]" title={d.reason}>
-                            {d.reason}
-                          </td>
-                          <td className="px-3 py-2 text-right text-muted-foreground whitespace-nowrap">
-                            {formatRelative(d.receivedAt)}
-                          </td>
+                <>
+                  <div className="rounded border overflow-hidden">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="bg-muted/40 border-b">
+                          <th className="text-left px-3 py-2 font-medium text-muted-foreground">Status</th>
+                          <th className="text-left px-3 py-2 font-medium text-muted-foreground">Branch</th>
+                          <th className="text-left px-3 py-2 font-medium text-muted-foreground hidden sm:table-cell">Reason</th>
+                          <th className="text-right px-3 py-2 font-medium text-muted-foreground">When</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y">
+                        {deliveries.data.map((d) => (
+                          <tr key={d.id} className="hover:bg-muted/20 transition-colors">
+                            <td className="px-3 py-2">{statusBadge(d.status)}</td>
+                            <td className="px-3 py-2 font-mono text-muted-foreground truncate max-w-[120px]">
+                              {shortRef(d.ref)}
+                            </td>
+                            <td className="px-3 py-2 text-muted-foreground hidden sm:table-cell truncate max-w-[220px]" title={d.reason}>
+                              {d.reason}
+                            </td>
+                            <td className="px-3 py-2 text-right text-muted-foreground whitespace-nowrap">
+                              {formatRelative(d.receivedAt)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {deliveries.data[0].status === "rejected" && repository.hasWebhookSecret && (
+                    <div className="flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded px-3 py-2">
+                      <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                      <span>
+                        If you just rotated the secret, make sure you've pasted the new value into GitHub.
+                      </span>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </>
