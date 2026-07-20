@@ -18,6 +18,7 @@ import { Router } from "express";
 import crypto from "node:crypto";
 import { repositoryRepository } from "../../repository-connector/repository-repository";
 import { webhookDeliveryRepository } from "../../repository-connector/webhook-delivery-repository";
+import { webhookDebounceRepository } from "../../repository-connector/webhook-debounce-repository";
 import { intelligenceService } from "../../intelligence/intelligence-service";
 import { logger } from "../../lib/logger";
 
@@ -32,37 +33,26 @@ const router = Router();
 const DEBOUNCE_WINDOW_MS = Number(process.env.WEBHOOK_DEBOUNCE_MS ?? 5_000);
 
 /**
- * In-memory record of the last time we dispatched an analysis for each
- * projectId.  Keyed by projectId, value is `Date.now()` at dispatch time.
+ * The debounce state is stored in PostgreSQL via `webhookDebounceRepository`.
  *
- * This is intentionally process-local: it guards against back-to-back rapid
- * pushes that arrive within the same Node.js process.  Horizontal scaling
- * (multiple API-server instances) is outside its scope — the 30-minute poller
- * provides the safety net there.
- */
-const recentTriggers = new Map<string, number>();
-
-/**
- * Returns true if an analysis was already triggered for `projectId` within
- * the debounce window, and false otherwise.
+ * Each project has at most one row in the `webhook_debounce` table, upserted
+ * on every accepted trigger.  Because the state lives outside the process:
  *
- * Also evicts any entries that have aged past the window to keep the map
- * from growing unboundedly over a long-running process.
+ *   • A server restart mid-window does NOT clear the guard — pushes that
+ *     arrive after the restart within the same DEBOUNCE_WINDOW_MS are still
+ *     debounced correctly.
+ *
+ *   • Multiple API-server instances share the same PostgreSQL row, so the
+ *     guard is consistent across horizontally-scaled deployments.
+ *
+ * The repository is fail-open: if a DB read/write fails, we allow the trigger
+ * rather than silently drop a push.  A transient DB hiccup should degrade
+ * gracefully to a possible duplicate analysis, not a missed push.
+ *
+ * The 30-minute background poller remains the last-resort safety net: once
+ * an analysis runs and persists lastKnownSha, the poller skips subsequent
+ * cycles for that same commit, making duplicate runs safe and idempotent.
  */
-function isDebounced(projectId: string): boolean {
-  const now = Date.now();
-  // Evict stale entries on each check (cheap — map stays tiny in practice)
-  for (const [id, ts] of recentTriggers) {
-    if (now - ts > DEBOUNCE_WINDOW_MS) recentTriggers.delete(id);
-  }
-  const last = recentTriggers.get(projectId);
-  return last !== undefined && now - last <= DEBOUNCE_WINDOW_MS;
-}
-
-/** Record that we just triggered an analysis for `projectId`. */
-function markTriggered(projectId: string): void {
-  recentTriggers.set(projectId, Date.now());
-}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -280,28 +270,35 @@ router.post(
     });
 
     // Run analyses in the background — GitHub does not wait for them.
-    // Each project is checked against an in-process debounce guard so that
-    // two rapid pushes arriving within DEBOUNCE_WINDOW_MS (default 5 s) do
-    // not both enqueue a full analysis.
+    // Each project is checked against the persistent DB debounce guard so
+    // that two rapid pushes arriving within DEBOUNCE_WINDOW_MS (default 5 s)
+    // do not both enqueue a full analysis — even across process restarts or
+    // multiple API-server instances.
     //
     // IMPORTANT: lastKnownSha is only advanced AFTER triggerAnalysis resolves
-    // successfully (and is awaited, not fire-and-forget).  If the trigger
-    // fails the SHA stays at its previous value, so the 30-minute poller will
-    // detect the new commit on its next cycle and catch the missed push.
+    // successfully.  If the trigger fails the SHA stays at its previous value
+    // so the 30-minute poller will detect the new commit on its next cycle.
     for (const { repo } of toTrigger) {
-      if (isDebounced(repo.projectId)) {
-        logger.info(
-          { projectId: repo.projectId, windowMs: DEBOUNCE_WINDOW_MS },
-          "GitHub webhook: analysis trigger debounced — another push was processed within the debounce window",
-        );
-        continue;
-      }
-
-      // Mark as triggered BEFORE the async work so a second delivery that
-      // arrives while analysis is in-flight is also suppressed.
-      markTriggered(repo.projectId);
-
       void (async () => {
+        // DB-backed debounce check: survives restarts and is shared across
+        // all API-server instances.
+        const debounced = await webhookDebounceRepository.isDebounced(
+          repo.projectId,
+          DEBOUNCE_WINDOW_MS,
+        );
+        if (debounced) {
+          logger.info(
+            { projectId: repo.projectId, windowMs: DEBOUNCE_WINDOW_MS },
+            "GitHub webhook: analysis trigger debounced — another push was processed within the debounce window",
+          );
+          return;
+        }
+
+        // Persist the trigger timestamp BEFORE starting the async work so
+        // a second delivery that arrives while analysis is in-flight is also
+        // suppressed (both within this process and on other instances).
+        await webhookDebounceRepository.markTriggered(repo.projectId);
+
         try {
           await intelligenceService.triggerAnalysis(repo.projectId);
 
