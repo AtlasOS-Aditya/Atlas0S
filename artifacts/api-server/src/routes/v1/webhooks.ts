@@ -101,6 +101,7 @@ router.post(
     // Parse the payload to extract repo information
     let payload: {
       ref?: string;
+      after?: string;
       repository?: { name?: string; owner?: { login?: string } };
     };
     try {
@@ -113,6 +114,7 @@ router.post(
     const repoOwner = payload.repository?.owner?.login;
     const repoName = payload.repository?.name;
     const ref = payload.ref; // e.g. "refs/heads/main"
+    const pushedSha = payload.after ?? null; // HEAD commit SHA of the push
     const repoFullName = repoOwner && repoName ? `${repoOwner}/${repoName}` : "unknown/unknown";
 
     if (!repoOwner || !repoName || !ref) {
@@ -236,11 +238,34 @@ router.post(
       data: { projectIds: triggeredProjectIds },
     });
 
-    // Fire-and-forget (GitHub does not wait for analysis to finish)
+    // Fire-and-forget (GitHub does not wait for analysis to finish).
+    // IMPORTANT: lastKnownSha is only advanced AFTER triggerAnalysis resolves
+    // successfully.  If the trigger fails (or the process crashes before it
+    // completes) the SHA stays at its previous value, so the 30-minute poller
+    // will detect the new commit on its next cycle and catch the missed push.
     for (const { repo } of toTrigger) {
-      intelligenceService.triggerAnalysis(repo.projectId).catch((err) => {
-        logger.error({ err, projectId: repo.projectId }, "GitHub webhook: failed to trigger analysis");
-      });
+      intelligenceService
+        .triggerAnalysis(repo.projectId)
+        .then((): Promise<void> | void => {
+          // Analysis successfully initiated — mark SHA so the poller skips it
+          if (!pushedSha) return;
+          return repositoryRepository
+            .updateSyncInfo(repo.id, pushedSha, new Date())
+            .catch((err) => {
+              logger.warn(
+                { err, repoId: repo.id },
+                "GitHub webhook: analysis triggered but failed to persist lastKnownSha — poller may re-trigger",
+              );
+            });
+        })
+        .catch((err) => {
+          // Analysis trigger failed — SHA intentionally not updated so the poller
+          // will catch this commit within 30 minutes
+          logger.error(
+            { err, projectId: repo.projectId },
+            "GitHub webhook: failed to trigger analysis — poller will retry within 30 min",
+          );
+        });
     }
   },
 );
