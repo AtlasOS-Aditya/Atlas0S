@@ -15,6 +15,8 @@ export interface Repository {
   status: RepositoryStatus;
   lastKnownSha: string | null;
   lastSyncedAt: string | null;
+  /** True when a webhook secret has been configured; the secret value is never returned by the API. */
+  hasWebhookSecret: boolean;
   connectedAt: string;
   updatedAt: string;
 }

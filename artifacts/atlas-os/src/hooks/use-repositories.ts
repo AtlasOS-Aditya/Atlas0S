@@ -113,6 +113,21 @@ export function useBranches(
   });
 }
 
+export function useGenerateWebhookSecret() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (repoId: string) =>
+      apiFetch<{ repoId: string; webhookSecret: string; webhookUrl: string }>(
+        `${BASE}/${repoId}/webhook-secret`,
+        { method: "POST" },
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["repositories"] });
+      qc.invalidateQueries({ queryKey: ["project-settings"] });
+    },
+  });
+}
+
 export function useProjectSettings(projectId: string) {
   return useQuery<{ settings: ProjectSettingsRecord | null; repository: Repository | null }>({
     queryKey: ["project-settings", projectId],
