@@ -233,3 +233,149 @@ describe("WebhookDebounceRepository — timestamp expiry", () => {
     }
   });
 });
+
+// ─── Multi-instance concurrency tests ────────────────────────────────────────
+//
+// These tests simulate two separate API-server instances (repoA, repoB) that
+// share the same in-memory store (standing in for a shared PostgreSQL table).
+// The shared `store` Map already provides this: any row written by repoA is
+// immediately visible to repoB on its next read, exactly as a shared DB would
+// behave.
+//
+// Three scenarios are covered:
+//  7. Second instance sees the debounce window set by the first (cross-instance
+//     visibility via shared state).
+//  8. UPSERT idempotency: concurrent markTriggered calls from two instances
+//     leave one consistent row and no errors.
+//  9. Race condition: both instances read "no row" before either writes — both
+//     pass isDebounced (documented expected behavior); the subsequent UPSERTs
+//     are still idempotent and a third instance correctly sees the row.
+
+describe("WebhookDebounceRepository — multi-instance concurrency", () => {
+  let repoA: WebhookDebounceRepository;
+  let repoB: WebhookDebounceRepository;
+
+  const WINDOW_MS = 5_000;
+
+  beforeEach(() => {
+    repoA = new (WebhookDebounceRepository as any)();
+    repoB = new (WebhookDebounceRepository as any)();
+    store.clear();
+    currentWhereProjectId = null;
+    vi.useRealTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // ── 7. Cross-instance visibility ─────────────────────────────────────────────
+  //
+  // Instance A triggers analysis and records it in the shared DB.  Instance B
+  // checks the same project afterwards and must see the debounce row — it
+  // should not fire a second analysis.
+
+  it("instance B sees the debounce window written by instance A (shared DB state)", async () => {
+    vi.useFakeTimers();
+    const projectId = "proj-cross-instance";
+
+    // Instance A: no prior row → not debounced → triggers → records row
+    expect(await repoA.isDebounced(projectId, WINDOW_MS)).toBe(false);
+    await repoA.markTriggered(projectId);
+
+    // Instance B: checks same project — the shared store now has the row
+    expect(await repoB.isDebounced(projectId, WINDOW_MS)).toBe(true);
+  });
+
+  // ── 8. UPSERT idempotency under concurrent writes ────────────────────────────
+  //
+  // Both instances call markTriggered concurrently (Promise.all).  The
+  // ON CONFLICT DO UPDATE semantics guarantee exactly one row exists after both
+  // writes complete, and neither call throws.  Any subsequent reader sees a
+  // consistent, debounced row.
+
+  it("concurrent markTriggered calls are idempotent: one row, no errors, subsequent reads return true", async () => {
+    vi.useFakeTimers();
+    const projectId = "proj-concurrent-write";
+
+    // Both instances write simultaneously — should not throw
+    await Promise.all([
+      repoA.markTriggered(projectId),
+      repoB.markTriggered(projectId),
+    ]);
+
+    // Exactly one row in the store (upsert, not duplicate insert)
+    expect(store.has(projectId)).toBe(true);
+    expect([...store.keys()].filter((k) => k === projectId)).toHaveLength(1);
+
+    // A third instance (or the same ones) all see the debounce as active
+    const repoC = new (WebhookDebounceRepository as any)();
+    expect(await repoC.isDebounced(projectId, WINDOW_MS)).toBe(true);
+  });
+
+  // ── 9. Race: both instances read empty store before either writes ─────────────
+  //
+  // This documents the known limitation of a check-then-act pattern without
+  // a DB-level advisory lock or SELECT FOR UPDATE: if two instances read the
+  // table before either has written, both will see no row and both will decide
+  // to trigger.  The test asserts this documented behavior (both pass) and then
+  // confirms the subsequent UPSERTs remain idempotent so the DB is still
+  // consistent for any future reader.
+
+  it("race: both instances read no-row before either writes — both pass, UPSERTs remain idempotent", async () => {
+    vi.useFakeTimers();
+    const projectId = "proj-race";
+
+    // Simulate "simultaneous" reads: Promise.all causes both isDebounced calls
+    // to run before any markTriggered has a chance to write.  With our
+    // synchronous in-memory mock this is exact; with a real async DB the
+    // network round-trips overlap in the same way under high concurrency.
+    const [debounced1, debounced2] = await Promise.all([
+      repoA.isDebounced(projectId, WINDOW_MS),
+      repoB.isDebounced(projectId, WINDOW_MS),
+    ]);
+
+    // Both read an empty store → both return false → both would trigger.
+    // This is the documented expected behavior (check-then-act race).
+    expect(debounced1).toBe(false);
+    expect(debounced2).toBe(false);
+
+    // Both instances then write (UPSERT) — must not throw, must be idempotent
+    await Promise.all([
+      repoA.markTriggered(projectId),
+      repoB.markTriggered(projectId),
+    ]);
+
+    // One consistent row exists after both writes
+    expect(store.has(projectId)).toBe(true);
+    expect([...store.keys()].filter((k) => k === projectId)).toHaveLength(1);
+
+    // Any future reader (a third instance) correctly sees the debounce
+    const repoC = new (WebhookDebounceRepository as any)();
+    expect(await repoC.isDebounced(projectId, WINDOW_MS)).toBe(true);
+  });
+
+  // ── 10. Cross-instance expiry ─────────────────────────────────────────────────
+  //
+  // Instance A writes; instance B reads within the window (debounced); the
+  // clock advances past the window; instance B reads again (not debounced).
+  // Confirms the timestamp expiry logic is symmetric across instances.
+
+  it("debounce window expiry is visible to all instances (cross-instance clock expiry)", async () => {
+    vi.useFakeTimers();
+    const projectId = "proj-cross-expiry";
+
+    // Instance A records the trigger
+    await repoA.markTriggered(projectId);
+
+    // Instance B reads within the window
+    expect(await repoB.isDebounced(projectId, WINDOW_MS)).toBe(true);
+
+    // Clock advances past the window
+    vi.advanceTimersByTime(WINDOW_MS + 1);
+
+    // Instance B (and A) now see the row as expired
+    expect(await repoB.isDebounced(projectId, WINDOW_MS)).toBe(false);
+    expect(await repoA.isDebounced(projectId, WINDOW_MS)).toBe(false);
+  });
+});
