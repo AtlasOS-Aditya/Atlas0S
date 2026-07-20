@@ -379,3 +379,102 @@ describe("WebhookDebounceRepository — multi-instance concurrency", () => {
     expect(await repoA.isDebounced(projectId, WINDOW_MS)).toBe(false);
   });
 });
+
+// ─── Interleaved-delete tests ─────────────────────────────────────────────────
+//
+// These tests simulate the race window where a row is deleted (by a concurrent
+// pruner or manual cleanup) *between* the isDebounced read and the markTriggered
+// write.  The store.clear() call stands in for an external DELETE that removes
+// the row after isDebounced has already returned true.
+//
+// Two scenarios are covered:
+//  11. Happy path: isDebounced sees an existing row (returns true), the row is
+//      then externally deleted, markTriggered issues a fresh INSERT (not an
+//      UPDATE), no error is thrown, and a subsequent isDebounced returns true.
+//  12. Fail-open path: same setup, but markTriggered's INSERT also fails (e.g.
+//      transient DB error after the delete).  markTriggered must swallow the
+//      error, and isDebounced correctly returns false (no row in the store).
+
+describe("WebhookDebounceRepository — interleaved delete", () => {
+  let repo: WebhookDebounceRepository;
+
+  const WINDOW_MS = 5_000;
+
+  beforeEach(() => {
+    repo = new (WebhookDebounceRepository as any)();
+    store.clear();
+    currentWhereProjectId = null;
+    vi.useRealTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // ── 11. Row deleted between isDebounced and markTriggered ─────────────────────
+  //
+  // isDebounced reads the store and sees a fresh row → returns true.
+  // An external actor (pruner / manual cleanup) then deletes the row.
+  // markTriggered is called: because the row is now gone, the INSERT path
+  // runs (no conflict), a fresh row is created, and no error is thrown.
+  // A subsequent isDebounced call must return true (fresh row is within window).
+
+  it("fresh INSERT after external delete: no error, new row created, subsequent isDebounced returns true", async () => {
+    vi.useFakeTimers();
+    const projectId = "proj-delete-between";
+
+    // Seed an initial row so isDebounced returns true
+    await repo.markTriggered(projectId);
+    expect(await repo.isDebounced(projectId, WINDOW_MS)).toBe(true);
+
+    // Simulate external deletion of the row (pruner / manual DELETE)
+    store.clear();
+
+    // markTriggered must not throw — it should INSERT a fresh row
+    await expect(repo.markTriggered(projectId)).resolves.toBeUndefined();
+
+    // The fresh row must be present in the store
+    expect(store.has(projectId)).toBe(true);
+
+    // A subsequent isDebounced call should see the fresh row and return true
+    expect(await repo.isDebounced(projectId, WINDOW_MS)).toBe(true);
+  });
+
+  // ── 12. Fail-open: write error after external delete ─────────────────────────
+  //
+  // Same setup as test 11, but markTriggered's INSERT also throws (transient
+  // DB error).  markTriggered must swallow the error (fail-open).  After the
+  // failed write, isDebounced should return false because no row exists.
+
+  it("fail-open: markTriggered swallows write error after delete, isDebounced returns false", async () => {
+    vi.useFakeTimers();
+    const projectId = "proj-write-error-after-delete";
+
+    // Seed an initial row
+    await repo.markTriggered(projectId);
+    expect(await repo.isDebounced(projectId, WINDOW_MS)).toBe(true);
+
+    // Simulate external deletion
+    store.clear();
+
+    // Override the insert mock to throw, simulating a transient DB error
+    const { db } = await import("@workspace/db");
+    const originalInsert = db.insert;
+    (db as any).insert = () => {
+      throw new Error("DB connection refused during INSERT");
+    };
+
+    try {
+      // markTriggered must not propagate the error — it swallows it (fail-open)
+      await expect(repo.markTriggered(projectId)).resolves.toBeUndefined();
+
+      // No row was written because the INSERT failed
+      expect(store.has(projectId)).toBe(false);
+
+      // isDebounced correctly returns false — no row in the store
+      expect(await repo.isDebounced(projectId, WINDOW_MS)).toBe(false);
+    } finally {
+      (db as any).insert = originalInsert;
+    }
+  });
+});
