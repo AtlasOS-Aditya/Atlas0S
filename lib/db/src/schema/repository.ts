@@ -19,6 +19,9 @@ export const repositories = pgTable("repositories", {
   description: text("description"),
   isPrivate: boolean("is_private").default(false),
   status: repositoryStatusEnum("status").notNull().default("connected"),
+  lastKnownSha: text("last_known_sha"),
+  lastSyncedAt: timestamp("last_synced_at"),
+  webhookSecret: text("webhook_secret"),
   connectedAt: timestamp("connected_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

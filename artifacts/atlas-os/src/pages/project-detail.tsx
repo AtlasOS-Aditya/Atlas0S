@@ -13,6 +13,8 @@ import { IntelligencePanel } from "@/components/intelligence/IntelligencePanel"
 import { KnowledgeGraphPanel } from "@/components/knowledge-graph/KnowledgeGraphPanel"
 import { DecisionDashboard } from "@/components/ai-engine/DecisionDashboard"
 import { StructuredPlanView } from "@/components/deployment-plan/StructuredPlanView"
+import { WebhookSetupCard } from "@/components/repositories/WebhookSetupCard"
+import { useProjectSettings } from "@/hooks/use-repositories"
 interface FileNode { name: string; path: string; type: "file" | "directory"; extension?: string | null; sizeBytes?: number | null; children?: FileNode[] | null }
 
 export default function ProjectDetail() {
@@ -29,6 +31,8 @@ export default function ProjectDetail() {
   const archiveMutation = useArchiveProject()
   const unarchiveMutation = useUnarchiveProject()
   const deleteMutation = useDeleteProject()
+
+  const { data: projectSettings } = useProjectSettings(id)
 
   const handleArchiveToggle = () => {
     if (project?.status === "active") {
@@ -149,6 +153,9 @@ export default function ProjectDetail() {
           <TabsTrigger value="history" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 px-4 text-xs font-mono uppercase tracking-wider">
             Event Log
           </TabsTrigger>
+          <TabsTrigger value="settings" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 px-4 text-xs font-mono uppercase tracking-wider">
+            Settings
+          </TabsTrigger>
         </TabsList>
         <div className="pt-4">
           <TabsContent value="intelligence" className="mt-0 outline-none">
@@ -217,6 +224,11 @@ export default function ProjectDetail() {
                 )}
               </CardContent>
             </Card>
+          </TabsContent>
+          <TabsContent value="settings" className="mt-0 outline-none">
+            <div className="space-y-4">
+              <WebhookSetupCard repository={projectSettings?.repository ?? null} />
+            </div>
           </TabsContent>
         </div>
       </Tabs>

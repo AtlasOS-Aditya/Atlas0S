@@ -17,6 +17,7 @@ import { analyzeBuild } from "./analyzers/build-analyzer";
 import { analyzeDependencies } from "./analyzers/dependency-analyzer";
 import { analyzeMonorepo } from "./analyzers/monorepo-analyzer";
 import { scoreHealth } from "./analyzers/health-scorer";
+import { deduplicateRecommendations } from "./utils/deduplicate-recommendations";
 
 function inferProjectType(ctx: DetectionContext): ProjectType {
   const frameworks = detectFrameworks(ctx).map(f => f.name);
@@ -56,9 +57,10 @@ export function generateReport(
   const monorepo     = analyzeMonorepo(ctx);
   const environment  = analyzeEnvironment(ctx);
 
-  const { health, issues, recommendations } = scoreHealth(ctx, {
+  const { health, issues, recommendations: rawRecommendations } = scoreHealth(ctx, {
     scan, stack, build, dependencies, monorepo, environment,
   });
+  const recommendations = deduplicateRecommendations(rawRecommendations);
 
   const projectType = inferProjectType(ctx);
 

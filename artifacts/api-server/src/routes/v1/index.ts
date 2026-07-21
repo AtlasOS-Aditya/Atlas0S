@@ -15,6 +15,7 @@ import credentialsRouter from "./credentials";
 import deploymentRunsRouter from "./deployment-runs";
 import repositoriesRouter from "./repositories";
 import projectSettingsRouter from "./project-settings";
+import webhooksRouter from "./webhooks";
 
 const router = Router();
 
@@ -42,6 +43,8 @@ router.use("/credentials", credentialsRouter);
 router.use("/repositories", repositoriesRouter);
 // M10: Project Settings (nested under projects)
 router.use("/projects/:id/settings", projectSettingsRouter);
+// Task 5: GitHub Webhook receiver + webhook-secret management
+router.use("/", webhooksRouter);
 router.use("/dashboard", dashboardRouter);
 router.use("/platform", platformRouter);
 router.use("/settings", settingsRouter);

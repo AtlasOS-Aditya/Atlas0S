@@ -13,6 +13,10 @@ export interface Repository {
   description: string | null;
   isPrivate: boolean | null;
   status: RepositoryStatus;
+  lastKnownSha: string | null;
+  lastSyncedAt: string | null;
+  /** True when a webhook secret has been set; the secret value is never returned in list/get responses. */
+  hasWebhookSecret: boolean;
   connectedAt: string;
   updatedAt: string;
 }

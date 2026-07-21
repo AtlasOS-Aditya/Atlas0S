@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull, lt, or } from "drizzle-orm";
 import { v4 as uuidv4 } from "uuid";
 import { db } from "@workspace/db";
 import { repositories } from "@workspace/db/schema";
@@ -24,6 +24,10 @@ function rowToRepository(row: RepoRow): Repository {
     description: row.description,
     isPrivate: row.isPrivate,
     status: row.status as RepositoryStatus,
+    lastKnownSha: row.lastKnownSha ?? null,
+    lastSyncedAt: row.lastSyncedAt ? row.lastSyncedAt.toISOString() : null,
+    // Never expose the raw secret — callers only need to know whether one is set
+    hasWebhookSecret: row.webhookSecret !== null && row.webhookSecret !== "",
     connectedAt: row.connectedAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -93,6 +97,98 @@ export class RepositoryRepository {
       .where(eq(repositories.id, id))
       .returning();
     return rows[0] ? rowToRepository(rows[0]) : null;
+  }
+
+  async updateSyncInfo(
+    id: string,
+    sha: string,
+    syncedAt: Date,
+  ): Promise<void> {
+    await db
+      .update(repositories)
+      .set({ lastKnownSha: sha, lastSyncedAt: syncedAt, updatedAt: new Date() })
+      .where(eq(repositories.id, id));
+  }
+
+  /**
+   * Advance `lastKnownSha` forward only — never backward.
+   *
+   * The UPDATE is guarded by `WHERE lastSyncedAt IS NULL OR lastSyncedAt < syncedAt`
+   * so that a GitHub re-delivery of an older push (e.g. a retry after a timeout)
+   * that arrives after a newer push has already been stored will be silently
+   * ignored rather than overwriting the later SHA.
+   *
+   * Use this in place of `updateSyncInfo` wherever the caller cannot guarantee
+   * that deliveries arrive in chronological order.
+   */
+  async advanceSyncInfo(
+    id: string,
+    sha: string,
+    syncedAt: Date,
+  ): Promise<void> {
+    await db
+      .update(repositories)
+      .set({ lastKnownSha: sha, lastSyncedAt: syncedAt, updatedAt: new Date() })
+      .where(
+        and(
+          eq(repositories.id, id),
+          or(isNull(repositories.lastSyncedAt), lt(repositories.lastSyncedAt, syncedAt)),
+        ),
+      );
+  }
+
+  /**
+   * Find ALL GitHub repositories matching owner + name across all projects.
+   * Multiple projects can link the same repo; we trigger analysis for each.
+   * The rows also carry the raw webhookSecret for HMAC verification — that
+   * field is intentionally omitted from the public Repository DTO.
+   */
+  async findAllByOwnerAndName(
+    owner: string,
+    name: string,
+  ): Promise<Array<{ repo: Repository; webhookSecret: string | null }>> {
+    const rows = await db
+      .select()
+      .from(repositories)
+      .where(
+        and(
+          eq(repositories.source, "github"),
+          eq(repositories.repoOwner, owner),
+          eq(repositories.repoName, name),
+        ),
+      );
+    return rows.map((row) => ({
+      repo: rowToRepository(row),
+      // Raw secret is only available here — never goes through the DTO layer
+      webhookSecret: row.webhookSecret ?? null,
+    }));
+  }
+
+  /**
+   * Store or rotate the webhook secret for ALL repository links that share
+   * the same GitHub owner + name.
+   *
+   * GitHub delivers one payload to one URL, so every Atlas project that links
+   * the same GitHub repo must share the same signing secret — the secret
+   * belongs to the GitHub repo, not to any individual Atlas project link.
+   * Rotating atomically here prevents secrets from diverging across links,
+   * which would cause legitimate deliveries to fail signature verification.
+   */
+  async updateWebhookSecretForRepo(
+    owner: string,
+    name: string,
+    secret: string,
+  ): Promise<void> {
+    await db
+      .update(repositories)
+      .set({ webhookSecret: secret, updatedAt: new Date() })
+      .where(
+        and(
+          eq(repositories.source, "github"),
+          eq(repositories.repoOwner, owner),
+          eq(repositories.repoName, name),
+        ),
+      );
   }
 
   async delete(id: string): Promise<boolean> {

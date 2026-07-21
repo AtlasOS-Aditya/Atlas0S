@@ -122,6 +122,13 @@ export interface AIContext {
   /** Raw issues from intelligence */
   issues: Array<{ severity: string; title: string; description: string }>;
 
+  /**
+   * Normalised titles of recommendations already stored on the intelligence
+   * report (from health-scorer). Used by recommendation-engine to skip
+   * templates that duplicate advice the user has already seen.
+   */
+  existingRecommendationTitles: string[];
+
   /** Validation result */
   isValid: boolean;
   validationErrors: string[];

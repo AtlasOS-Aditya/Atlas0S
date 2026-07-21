@@ -113,6 +113,41 @@ export function useBranches(
   });
 }
 
+export function useGenerateWebhookSecret() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (repoId: string) =>
+      apiFetch<{ repoId: string; webhookSecret: string; webhookUrl: string }>(
+        `${BASE}/${repoId}/webhook-secret`,
+        { method: "POST" },
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["repositories"] });
+      qc.invalidateQueries({ queryKey: ["project-settings"] });
+    },
+  });
+}
+
+export interface WebhookDelivery {
+  id: string;
+  repoFullName: string;
+  ref: string | null;
+  status: "accepted" | "ignored" | "rejected";
+  reason: string;
+  githubDeliveryId: string | null;
+  receivedAt: string;
+}
+
+export function useWebhookDeliveries(repoId: string | null) {
+  return useQuery<WebhookDelivery[]>({
+    queryKey: ["webhook-deliveries", repoId],
+    queryFn: () =>
+      apiFetch<WebhookDelivery[]>(`${BASE}/${repoId}/webhook-deliveries`),
+    enabled: !!repoId,
+    refetchInterval: 30_000, // Poll every 30 s so the list stays fresh
+  });
+}
+
 export function useProjectSettings(projectId: string) {
   return useQuery<{ settings: ProjectSettingsRecord | null; repository: Repository | null }>({
     queryKey: ["project-settings", projectId],

@@ -15,6 +15,7 @@ import type {
   ImpactLevel,
   EffortLevel,
 } from "../types";
+import { normalizeTitle } from "../../intelligence/utils/deduplicate-recommendations";
 
 interface RecTemplate {
   title: string;
@@ -345,8 +346,15 @@ export class RecommendationEngine {
     const templates = TEMPLATES[decisionType] ?? [];
     const contextConfidence = ruleResult.confidence;
 
+    // Build a set of normalised titles already present in the intelligence
+    // report so we can skip templates that would duplicate that advice.
+    const existingKeys = new Set<string>(
+      (ctx.existingRecommendationTitles ?? []).map(t => normalizeTitle(t)),
+    );
+
     return templates
       .filter(t => t.condition(ctx))
+      .filter(t => !existingKeys.has(normalizeTitle(t.title)))
       .map(t => ({
         id: uuidv4(),
         title: t.title,

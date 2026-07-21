@@ -13,6 +13,8 @@ import { generateReport } from "./report-generator";
 import { contextBuilder } from "../ai-engine/context/context-builder";
 import { planGenerator } from "../deployment-planner/plan-generator";
 import { smartQuestionsEngine } from "../deployment-planner/smart-questions-engine";
+import { decisionEngine } from "../ai-engine/decision/decision-engine";
+import { normalizeTitle } from "./utils/deduplicate-recommendations";
 import type { DetectionContext, PackageJsonContent } from "./types";
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
@@ -181,6 +183,13 @@ function buildAll(ctx: DetectionContext) {
   return { report, aiCtx, plan, questions };
 }
 
+async function buildAllWithDecisions(ctx: DetectionContext) {
+  const base = buildAll(ctx);
+  const contextId = uuidv4();
+  const decisionResult = await decisionEngine.analyze(base.aiCtx, contextId);
+  return { ...base, decisionResult };
+}
+
 // ─── React + Vite + pnpm monorepo ─────────────────────────────────────────────
 
 describe("React + Vite + pnpm monorepo", () => {
@@ -277,6 +286,23 @@ describe("React + Vite + pnpm monorepo", () => {
     const buildQ = questions.filter((q) => q.category === "build_config");
     expect(buildQ).toHaveLength(0);
   });
+
+  // ── Deduplication ───────────────────────────────────────────────────────────
+
+  it("dedup: report.recommendations has no duplicate normalised titles", () => {
+    const { report } = buildAll(makeReactViteMonorepoContext());
+    const keys = report.recommendations.map(r => normalizeTitle(r.title));
+    const unique = new Set(keys);
+    expect(unique.size).toBe(keys.length);
+  });
+
+  it("dedup: no title appears in both report.recommendations and Decisions panel", async () => {
+    const { report, decisionResult } = await buildAllWithDecisions(makeReactViteMonorepoContext());
+    const reportKeys = new Set(report.recommendations.map(r => normalizeTitle(r.title)));
+    const decisionRecs = decisionResult.decisions.flatMap(d => d.recommendations);
+    const overlapping = decisionRecs.filter(r => reportKeys.has(normalizeTitle(r.title)));
+    expect(overlapping).toHaveLength(0);
+  });
 });
 
 // ─── Express API + Drizzle + npm ──────────────────────────────────────────────
@@ -330,5 +356,22 @@ describe("Express API + Drizzle + npm", () => {
   it("plan: missingFields does not include database when detected", () => {
     const fieldNames = plan.missingFields.map((f) => f.field);
     expect(fieldNames).not.toContain("database");
+  });
+
+  // ── Deduplication ───────────────────────────────────────────────────────────
+
+  it("dedup: report.recommendations has no duplicate normalised titles", () => {
+    const { report } = buildAll(makeExpressApiContext());
+    const keys = report.recommendations.map(r => normalizeTitle(r.title));
+    const unique = new Set(keys);
+    expect(unique.size).toBe(keys.length);
+  });
+
+  it("dedup: no title appears in both report.recommendations and Decisions panel", async () => {
+    const { report, decisionResult } = await buildAllWithDecisions(makeExpressApiContext());
+    const reportKeys = new Set(report.recommendations.map(r => normalizeTitle(r.title)));
+    const decisionRecs = decisionResult.decisions.flatMap(d => d.recommendations);
+    const overlapping = decisionRecs.filter(r => reportKeys.has(normalizeTitle(r.title)));
+    expect(overlapping).toHaveLength(0);
   });
 });

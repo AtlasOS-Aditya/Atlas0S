@@ -85,6 +85,17 @@ export class ProjectRepository {
     return rows.length > 0;
   }
 
+  /**
+   * Returns every project ID in the table (no pagination).
+   *
+   * Used by the debounce pruner to identify which rows in webhook_debounce
+   * are orphaned (their project has since been deleted).
+   */
+  async listAllIds(): Promise<string[]> {
+    const rows = await db.select({ id: projectsTable.id }).from(projectsTable);
+    return rows.map((r) => r.id);
+  }
+
   async getDashboardStats(): Promise<{
     totalProjects: number;
     activeProjects: number;

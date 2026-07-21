@@ -52,7 +52,17 @@ app.use(
 );
 
 // Body parsing
-app.use(express.json({ limit: "10mb" }));
+// The `verify` callback stores the raw Buffer on `req.rawBody` so that the
+// GitHub webhook handler can compute HMAC-SHA256 over the exact bytes GitHub
+// signed — after JSON.parse the original bytes are lost.
+app.use(
+  express.json({
+    limit: "10mb",
+    verify: (req: any, _res, buf) => {
+      req.rawBody = buf;
+    },
+  }),
+);
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
 // Routes

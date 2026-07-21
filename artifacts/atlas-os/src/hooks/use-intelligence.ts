@@ -57,3 +57,43 @@ export function useTriggerAnalysis(projectId: string | undefined) {
     },
   });
 }
+
+// ─── GitHub source info ───────────────────────────────────────────────────────
+
+export interface GitHubSourceInfo {
+  linked: false;
+}
+
+export interface GitHubSourceLinked {
+  linked: true;
+  repoId: string;
+  owner: string;
+  name: string;
+  branch: string;
+  repoUrl: string | null;
+  lastKnownSha: string | null;
+  lastSyncedAt: string | null;
+}
+
+export type GitHubSource = GitHubSourceInfo | GitHubSourceLinked;
+
+async function fetchGitHubSource(projectId: string): Promise<GitHubSource> {
+  const res = await fetch(`${BASE}/api/v1/projects/${projectId}/intelligence/github-source`);
+  if (!res.ok) return { linked: false };
+  const json = await res.json() as { success: boolean; data: GitHubSource };
+  return json.data;
+}
+
+export function githubSourceQueryKey(projectId: string) {
+  return ["intelligence-github-source", projectId];
+}
+
+/** Fetch the linked GitHub repo info for the intelligence panel */
+export function useGitHubSource(projectId: string | undefined) {
+  return useQuery({
+    queryKey: githubSourceQueryKey(projectId ?? ""),
+    queryFn: () => fetchGitHubSource(projectId!),
+    enabled: !!projectId,
+    staleTime: 60_000,
+  });
+}
