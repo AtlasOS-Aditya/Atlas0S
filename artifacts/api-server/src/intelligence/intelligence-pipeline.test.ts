@@ -305,6 +305,148 @@ describe("React + Vite + pnpm monorepo", () => {
   });
 });
 
+// ─── pnpm monorepo with compound root build script (Atlas OS shape) ───────────
+//
+// Regression for two bugs:
+//   BUG-A: isOrchestration("pnpm run typecheck && pnpm -r ...") returned false
+//          because the ^-anchored regex only matched commands that START with the
+//          orchestration pattern.  The second &&-clause ("pnpm -r ...") was the
+//          real orchestration command, so the root build script was never replaced
+//          by the child app's "vite build" command.
+//   BUG-B: loadZipContent stored content under the normalised path (root-prefix
+//          stripped), but the upload service stored DB paths with the raw ZIP
+//          entry name (including the root-prefix folder).  contentMap.get(f.path)
+//          always missed nested package.json files, so packageJsons stayed empty,
+//          allDependencyNames had no React/Vite entries, and every field came out UNKNOWN.
+//
+// Both are exercised here via a synthetic DetectionContext that mirrors the
+// Atlas OS ZIP structure (prefixed DB paths, compound root build command, React
+// in devDependencies of the nested frontend package).
+
+function makeAtlasOsShapeContext(): DetectionContext {
+  // Root monorepo package.json — compound build script, NO workspaces field
+  // (pnpm workspaces are declared in pnpm-workspace.yaml, not here)
+  const rootPkg: PackageJsonContent = {
+    name: "atlas-os-agent",
+    version: "0.0.0",
+    private: true,
+    scripts: {
+      // BUG-A: the second clause ("pnpm -r") is the orchestration part
+      build: "pnpm run typecheck && pnpm -r --if-present run build",
+      typecheck: "pnpm run typecheck:libs && pnpm -r --filter './artifacts/**' --if-present run typecheck",
+    },
+    dependencies: { "@replit/connectors-sdk": "^1.0.0" },
+    devDependencies: { typescript: "^5.0.0", prettier: "^3.0.0" },
+  };
+
+  // Frontend app package.json (artifacts/atlas-os/package.json)
+  // React + Vite in devDependencies, catalog: version references
+  const frontendPkg: PackageJsonContent = {
+    name: "@workspace/atlas-os",
+    version: "0.0.0",
+    scripts: {
+      dev: "vite --config vite.config.ts --host 0.0.0.0",
+      build: "vite build --config vite.config.ts",
+      serve: "vite preview --config vite.config.ts --host 0.0.0.0",
+    },
+    dependencies: { "@xyflow/react": "^12.0.0" },
+    // react/vite in devDependencies with pnpm catalog: references
+    devDependencies: {
+      react: "catalog:",
+      "react-dom": "catalog:",
+      vite: "catalog:",
+      "@vitejs/plugin-react": "catalog:",
+      typescript: "catalog:",
+    },
+  };
+
+  // BUG-B: DB paths include the ZIP root prefix ("Atlas0S-replit-agent/")
+  // contentMap must store by BOTH the normalised and the raw (prefixed) path.
+  const PREFIX = "Atlas0S-replit-agent/";
+  const contentMap = new Map<string, string>([
+    // Normalised paths (loaded by loadZipContent after stripping prefix)
+    ["package.json",                        JSON.stringify(rootPkg)],
+    ["pnpm-workspace.yaml",                 "packages:\n  - artifacts/*\n  - lib/*"],
+    ["artifacts/atlas-os/package.json",     JSON.stringify(frontendPkg)],
+    ["artifacts/atlas-os/vite.config.ts",   "import { defineConfig } from 'vite';\nexport default defineConfig({});"],
+    // Raw paths — BUG-B fix: also stored under the prefixed key so contentMap.get(f.path) works
+    [PREFIX + "package.json",               JSON.stringify(rootPkg)],
+    [PREFIX + "pnpm-workspace.yaml",        "packages:\n  - artifacts/*\n  - lib/*"],
+    [PREFIX + "artifacts/atlas-os/package.json",   JSON.stringify(frontendPkg)],
+    [PREFIX + "artifacts/atlas-os/vite.config.ts", "import { defineConfig } from 'vite';\nexport default defineConfig({});"],
+  ]);
+
+  // DB files use the PREFIXED paths (as stored by upload-service from the raw ZIP entry name)
+  const files = [
+    makeFile(PREFIX + "package.json"),
+    makeFile(PREFIX + "pnpm-workspace.yaml"),
+    makeFile(PREFIX + "pnpm-lock.yaml", { size: 5000 }),
+    makeFile(PREFIX + "artifacts", { dir: true }),
+    makeFile(PREFIX + "artifacts/atlas-os", { dir: true }),
+    makeFile(PREFIX + "artifacts/atlas-os/package.json"),
+    makeFile(PREFIX + "artifacts/atlas-os/vite.config.ts"),
+    makeFile(PREFIX + "artifacts/atlas-os/src", { dir: true }),
+    makeFile(PREFIX + "artifacts/atlas-os/src/main.tsx", { size: 400 }),
+    makeFile(PREFIX + "artifacts/atlas-os/src/App.tsx", { size: 800 }),
+  ];
+
+  // allDependencyNames mirrors what buildContext() produces after BUG-B fix
+  // (react/react-dom come from the frontend devDependencies)
+  const allDependencyNames = new Set([
+    "@replit/connectors-sdk", "typescript", "prettier",  // root
+    "@xyflow/react", "react", "react-dom", "vite", "@vitejs/plugin-react", // frontend
+  ]);
+
+  return {
+    files,
+    filePaths: new Set(files.map(f => f.path)),
+    fileNames: new Set(files.map(f => f.name)),
+    extensions: new Map([[".json", 3], [".yaml", 2], [".ts", 1], [".tsx", 2]]),
+    contentMap,
+    packageJsons: [rootPkg, frontendPkg],
+    rootPackageJson: rootPkg,
+    allDependencyNames,
+  };
+}
+
+describe("pnpm monorepo with compound root build script (Atlas OS shape)", () => {
+  const ctx = makeAtlasOsShapeContext();
+  const { report, aiCtx, plan } = buildAll(ctx);
+
+  it("BUG-A: detects React despite compound root build script (isOrchestration handles && clauses)", () => {
+    // React must be detected even though root build = "pnpm run typecheck && pnpm -r ..."
+    const fwNames = report.stack.frameworks.map(f => f.name);
+    expect(fwNames).toContain("React");
+  });
+
+  it("BUG-A: build command is vite build (child app), not the compound root orchestrator", () => {
+    // After isOrchestration recognises the compound command, the child app's
+    // "vite build" must be used instead of the root's pnpm -r orchestration.
+    expect(report.build.buildCommand).toBe("vite build --config vite.config.ts");
+  });
+
+  it("BUG-A: dev command comes from the child app (not the root)", () => {
+    expect(report.build.devCommand).toBe("vite --config vite.config.ts --host 0.0.0.0");
+  });
+
+  it("BUG-B: plan frontend framework is NOT UNKNOWN when React is in child devDependencies", () => {
+    expect(plan.frontend.framework).not.toBe("UNKNOWN");
+  });
+
+  it("BUG-B: plan frontend build command is NOT UNKNOWN", () => {
+    expect(plan.frontend.buildCommand).not.toBe("UNKNOWN");
+  });
+
+  it("BUG-B: output directory is 'dist' (Vite default)", () => {
+    expect(report.build.outputDirectory).toBe("dist");
+  });
+
+  it("detects pnpm Workspace as monorepo tool", () => {
+    const fwNames = report.stack.frameworks.map(f => f.name);
+    expect(fwNames).toContain("pnpm Workspace");
+  });
+});
+
 // ─── Express API + Drizzle + npm ──────────────────────────────────────────────
 
 describe("Express API + Drizzle + npm", () => {

@@ -16,9 +16,15 @@ import { detectPackageManager } from "../detectors/package-manager-detector";
 /**
  * Returns true when the command is a monorepo orchestration invocation rather
  * than a real build/start command for a single deployable artifact.
+ *
+ * Handles compound commands (e.g. "pnpm run typecheck && pnpm -r --if-present run build"):
+ * the orchestration pattern may appear in any `&&`- or `||`-chained clause, not only
+ * at the start of the string.
  */
 function isOrchestration(cmd: string): boolean {
-  return /^\s*(turbo|nx\s+run-many|lerna\s+run|pnpm\s+(run\s+)?(-r|--recursive|--filter)|yarn\s+workspaces\s+run)\b/.test(cmd);
+  const ORCHESTRATION =
+    /^\s*(turbo|nx\s+run-many|lerna\s+run|pnpm\s+(run\s+)?(-r|--recursive|--filter)|yarn\s+workspaces\s+run)\b/;
+  return cmd.split(/&&|\|\|/).some(clause => ORCHESTRATION.test(clause));
 }
 
 // Signals that indicate a package is likely a deployable frontend app
