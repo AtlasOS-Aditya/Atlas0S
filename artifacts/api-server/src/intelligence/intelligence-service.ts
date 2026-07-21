@@ -74,7 +74,7 @@ async function loadZipContent(
 
   try {
     const storage = getStorage();
-    const objects = await storage.list(`projects/${projectId}/uploads/`);
+    const objects = await storage.list(`projects/${projectId}/uploads/`, { recursive: true });
     const zipObject = objects.find(o => o.key.toLowerCase().endsWith(".zip"));
     if (!zipObject) return contentMap;
 
@@ -146,6 +146,37 @@ async function buildContext(
     }
   }
 
+  // Detect root prefix from DB file paths so we can strip it and look up
+  // by the normalised key that loadZipContent reliably stores in contentMap.
+  // Example: all DB paths start with "Atlas0S-replit-agent/" → prefix is that.
+  // This guards against the case where AdmZip and yauzl report different raw
+  // entry names, meaning contentMap.get(f.path) misses but the normalised key hits.
+  let dbRootPrefix = "";
+  {
+    const candidate = dbFiles
+      .map(f => f.path.split("/")[0] + "/")
+      .find(Boolean);
+    if (candidate) {
+      const allMatch = dbFiles.every(
+        f => f.path.startsWith(candidate) || f.path === candidate.slice(0, -1),
+      );
+      if (allMatch) dbRootPrefix = candidate;
+    }
+  }
+
+  /** Look up file content by trying three keys in order:
+   *  1. Full DB path  (works when AdmZip and yauzl agree on entry names)
+   *  2. Prefix-stripped path  (works regardless — loadZipContent always stores this)
+   *  3. Basename  (last-writer-wins fallback, used only when both above miss)
+   */
+  function getContent(f: { path: string; name: string }): string | undefined {
+    return (
+      contentMap.get(f.path) ??
+      (dbRootPrefix ? contentMap.get(f.path.slice(dbRootPrefix.length)) : undefined) ??
+      contentMap.get(f.name)
+    );
+  }
+
   // Parse all package.json files found in content
   const packageJsons: PackageJsonContent[] = [];
   let rootPackageJson: PackageJsonContent | null = null;
@@ -153,7 +184,7 @@ async function buildContext(
 
   for (const f of dbFiles) {
     if (f.name === "package.json" && !f.isDirectory) {
-      const content = contentMap.get(f.path) ?? contentMap.get("package.json");
+      const content = getContent(f);
       if (content) {
         const parsed = safeParseJson<PackageJsonContent>(content);
         if (parsed) {
