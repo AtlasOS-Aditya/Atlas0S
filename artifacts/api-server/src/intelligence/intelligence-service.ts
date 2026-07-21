@@ -109,8 +109,14 @@ async function loadZipContent(
 
       try {
         const text = entry.getData().toString("utf-8");
-        // Use just the basename for fast lookup; store both
+        // Store under THREE keys so every lookup variant hits:
+        //   1. normalised path ("artifacts/atlas-os/package.json") — for GitHub-based contexts
+        //   2. rawPath ("atlas-os-project/artifacts/atlas-os/package.json") — matches the path
+        //      stored in the DB by the upload service (which uses the raw ZIP entry name without
+        //      stripping the root prefix), so contentMap.get(f.path) works for all nested files
+        //   3. basename ("package.json") — fast single-file lookup; last-writer-wins (fallback only)
         contentMap.set(normalised, text);
+        if (rawPath !== normalised) contentMap.set(rawPath, text);
         contentMap.set(basename, text);
       } catch {
         // binary file — skip
