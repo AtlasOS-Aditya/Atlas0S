@@ -3,6 +3,17 @@ import { EnvVarItem, ProviderRecommendation } from "./types";
 
 // ─── Common env vars by provider ─────────────────────────────────────────────
 
+/**
+ * Vars that host platforms inject automatically at runtime.
+ * They should be visible in the plan (so the user knows they exist) but
+ * must never be flagged as "missing" — the user cannot and should not supply them.
+ */
+const AUTO_PROVIDED_VARS = new Set([
+  "VERCEL_URL",
+  "RENDER_EXTERNAL_URL",
+  "RAILWAY_PUBLIC_DOMAIN",
+]);
+
 const PROVIDER_ENV_VARS: Record<string, Array<{ name: string; description: string; sensitive: boolean }>> = {
   Vercel: [
     { name: "VERCEL_URL", description: "Automatically set by Vercel — the deployment URL", sensitive: false },
@@ -110,14 +121,17 @@ export class EnvVarAnalyzer {
       for (const pv of providerVars) {
         if (!seen.has(pv.name)) {
           seen.add(pv.name);
+          const isAutoProvided = AUTO_PROVIDED_VARS.has(pv.name);
           items.push({
             name: pv.name,
             description: pv.description,
             category: "required",
             detected: requiredVars.includes(pv.name) || optionalVars.includes(pv.name),
-            missing: !requiredVars.includes(pv.name) && !optionalVars.includes(pv.name),
+            // Auto-provided vars are never "missing" — the platform injects them
+            missing: !isAutoProvided && !requiredVars.includes(pv.name) && !optionalVars.includes(pv.name),
             sensitive: pv.sensitive,
             provider: rec.providerName,
+            autoProvided: isAutoProvided,
           });
         }
       }

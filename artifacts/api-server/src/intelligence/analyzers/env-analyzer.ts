@@ -18,6 +18,20 @@ function parseEnvFile(content: string): string[] {
   return names;
 }
 
+/**
+ * Env vars that are auto-injected by the Replit platform or the host provider
+ * and should never be surfaced as "required by the user to configure".
+ */
+const PLATFORM_INJECTED_VARS = new Set([
+  // Replit runtime
+  "REPL_ID", "REPL_SLUG", "REPL_OWNER", "REPL_PUBKEYS", "REPLIT_DB_URL",
+  "REPLIT_CLUSTER", "REPLIT_DOMAINS", "REPLIT_DEV_DOMAIN",
+  // Replit artifact routing (set by the platform per-artifact)
+  "BASE_PATH",
+  // Standard Node/build vars always set by the runtime
+  "NODE_ENV", "PORT",
+]);
+
 /** Extract process.env.XXX / env.XXX references from source content */
 function extractEnvRefs(content: string): string[] {
   const refs = new Set<string>();
@@ -67,9 +81,13 @@ export function analyzeEnvironment(ctx: DetectionContext): EnvironmentResult {
     }
   }
 
-  // Classify
+  // Classify — strip platform-injected vars from every source
   const allKnown = new Set([...exampleVars, ...actualVars]);
-  const required = exampleVars.length > 0 ? exampleVars : [...referencedVars];
+  const filterPlatform = (names: string[]) =>
+    names.filter(n => !PLATFORM_INJECTED_VARS.has(n));
+  const required = filterPlatform(
+    exampleVars.length > 0 ? exampleVars : [...referencedVars],
+  );
   const optional: string[] = [];
 
   // Generate .env.example content
