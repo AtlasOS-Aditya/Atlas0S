@@ -28,6 +28,6 @@ export interface IStorageProviderPlugin {
   ): Promise<StorageObject>;
   download(key: string): Promise<Buffer>;
   delete(key: string): Promise<void>;
-  list(prefix?: string): Promise<StorageObject[]>;
+  list(prefix?: string, options?: { recursive?: boolean }): Promise<StorageObject[]>;
   getUrl(key: string): Promise<string>;
 }

@@ -147,9 +147,30 @@ export class LocalStoragePlugin implements IStorageProviderPlugin, IPlugin {
     }
   }
 
-  async list(prefix?: string): Promise<StorageObject[]> {
+  async list(
+    prefix?: string,
+    options?: { recursive?: boolean },
+  ): Promise<StorageObject[]> {
     const dir = prefix ? this.resolvePath(prefix) : this.baseDir;
     if (!fs.existsSync(dir)) return [];
+
+    if (options?.recursive) {
+      const results: StorageObject[] = [];
+      const walk = (current: string) => {
+        for (const e of fs.readdirSync(current, { withFileTypes: true })) {
+          const full = path.join(current, e.name);
+          if (e.isDirectory()) {
+            walk(full);
+          } else {
+            const stat = fs.statSync(full);
+            const key = path.relative(this.baseDir, full);
+            results.push({ key, sizeBytes: stat.size, lastModified: stat.mtime, url: `/uploads/${key}` });
+          }
+        }
+      };
+      walk(dir);
+      return results;
+    }
 
     const entries = fs.readdirSync(dir, { withFileTypes: true });
     return entries
