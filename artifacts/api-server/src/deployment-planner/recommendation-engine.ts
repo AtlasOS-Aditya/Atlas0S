@@ -377,8 +377,11 @@ export class RecommendationEngine {
     const dbRec = this.buildDatabase(ctx, answers);
     if (dbRec) recs.push(dbRec);
 
-    recs.push(this.buildStorage(ctx, answers));
-    recs.push(this.buildAuthentication(ctx, answers));
+    const storageRec = this.buildStorage(ctx, answers);
+    if (storageRec) recs.push(storageRec);
+
+    const authRec = this.buildAuthentication(ctx, answers);
+    if (authRec) recs.push(authRec);
 
     const aiRec = this.buildAIProvider(ctx, answers);
     if (aiRec) recs.push(aiRec);
@@ -607,7 +610,47 @@ export class RecommendationEngine {
 
   // ─── Storage ─────────────────────────────────────────────────────────────────
 
-  private buildStorage(_ctx: AIContext, _answers: AnswerMap): ProviderRecommendation {
+  /** Cloud storage dep patterns that signal a project actually needs object storage hosting */
+  private static readonly CLOUD_STORAGE_DEP_PATTERNS = [
+    "@aws-sdk/client-s3", "aws-sdk", "@cloudflare/workers-types",
+    "multer-s3", "@google-cloud/storage", "firebase-admin",
+    "supabase", "@supabase/supabase-js",
+  ];
+
+  private buildStorage(ctx: AIContext, answers: AnswerMap): ProviderRecommendation | null {
+    const storageAnswer = answers["storage"];
+    // If the user explicitly chose a storage provider, honour it
+    if (storageAnswer) {
+      const knowledge = PROVIDER_KNOWLEDGE[storageAnswer] ?? PROVIDER_KNOWLEDGE["Cloudflare R2"]!;
+      return {
+        role: "storage",
+        providerName: storageAnswer,
+        reason: `You selected ${storageAnswer} as your storage provider.`,
+        compatibilityScore: 85,
+        confidenceScore: 92,
+        estimatedMonthlyCost: knowledge.baseMonthly,
+        estimatedBuildTime: "2 minutes",
+        estimatedDeploymentTime: "1 minute",
+        alternatives: [],
+        pros: knowledge.pros,
+        cons: knowledge.cons,
+        tradeOffs: knowledge.tradeOffs,
+      };
+    }
+
+    // Only recommend cloud storage when the project actually uses it
+    const allDeps = [
+      ...(ctx.dependencies?.production ?? []),
+      ...(ctx.dependencies?.development ?? []),
+    ];
+    const needsCloudStorage = allDeps.some(d =>
+      RecommendationEngine.CLOUD_STORAGE_DEP_PATTERNS.some(p =>
+        (d.name ?? "").toLowerCase().includes(p.toLowerCase())
+      )
+    );
+
+    if (!needsCloudStorage) return null;
+
     const knowledge = PROVIDER_KNOWLEDGE["Cloudflare R2"]!;
     return {
       role: "storage",
@@ -631,11 +674,42 @@ export class RecommendationEngine {
 
   // ─── Authentication ──────────────────────────────────────────────────────────
 
-  private buildAuthentication(ctx: AIContext, answers: AnswerMap): ProviderRecommendation {
+  /** Clerk package prefixes — used to confirm the project has actually adopted Clerk */
+  private static readonly CLERK_DEP_PATTERNS = [
+    "@clerk/nextjs", "@clerk/react", "@clerk/clerk-sdk-node",
+    "@clerk/backend", "@clerk/express",
+  ];
+
+  private buildAuthentication(ctx: AIContext, answers: AnswerMap): ProviderRecommendation | null {
     const authAnswer = answers["authentication"];
     const hasAuth = ctx.security?.hasAuthProvider ?? false;
-    const providers = ctx.security?.authProviders ?? [];
+    const providers: string[] = ctx.security?.authProviders ?? [];
     const hasSecurity = ctx.security?.hasEnvSecrets ?? false;
+
+    const allDeps = [
+      ...(ctx.dependencies?.production ?? []),
+      ...(ctx.dependencies?.development ?? []),
+    ];
+
+    // Detect whether Clerk is actually present in the project
+    const hasClerkDep = allDeps.some(d =>
+      RecommendationEngine.CLERK_DEP_PATTERNS.some(p =>
+        (d.name ?? "").toLowerCase().includes(p.toLowerCase())
+      )
+    );
+
+    // Detect session-based / Replit Auth (SESSION_SECRET present, no Clerk packages)
+    const requiredVars: string[] = ctx.environment?.required ?? [];
+    const hasSessionAuth =
+      requiredVars.includes("SESSION_SECRET") ||
+      providers.some(p => /session|replit/i.test(p));
+
+    // If the project manages auth itself (session/Replit Auth) and has no Clerk deps,
+    // don't inject a third-party auth provider recommendation.
+    if (!authAnswer && !hasClerkDep && hasSessionAuth) return null;
+
+    // Also skip entirely when no auth signals are present at all
+    if (!authAnswer && !hasAuth && !hasSecurity && !hasClerkDep) return null;
 
     let name = "Clerk";
     let compat = 88;
@@ -651,6 +725,12 @@ export class RecommendationEngine {
       compat = 85;
       confidence = 92;
       reason = `You selected ${authAnswer} as your authentication provider.`;
+      alternatives = [];
+    } else if (hasClerkDep) {
+      name = "Clerk";
+      compat = 95;
+      confidence = 95;
+      reason = "Clerk was detected in your project dependencies.";
       alternatives = [];
     } else if (hasAuth && providers.some((p: string) => p.toLowerCase().includes("auth0"))) {
       name = "Auth0";

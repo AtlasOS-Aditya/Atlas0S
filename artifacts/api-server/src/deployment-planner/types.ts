@@ -64,6 +64,8 @@ export interface EnvVarItem {
   missing: boolean;
   sensitive: boolean;
   provider?: string;
+  /** True for vars the host platform injects automatically — user never needs to supply them */
+  autoProvided?: boolean;
 }
 
 // ─── Cost Estimator ───────────────────────────────────────────────────────────
