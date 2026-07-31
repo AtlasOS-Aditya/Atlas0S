@@ -1,6 +1,10 @@
-import { useState, useMemo } from "react";
-import { Rocket, Play, RefreshCw, AlertCircle, ChevronDown } from "lucide-react";
+import { useState, useMemo, useEffect } from "react";
+import {
+  Rocket, Play, RefreshCw, AlertCircle, ChevronDown,
+  CheckCircle2, XCircle, AlertTriangle, ExternalLink,
+} from "lucide-react";
 import { toast } from "sonner";
+import { useSearch, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -25,12 +29,171 @@ import { isTerminalStatus } from "@/types/deployment-run";
 import { useStructuredPlan } from "@/hooks/use-structured-plan";
 import { useSmartQuestions } from "@/hooks/use-smart-questions";
 import { generateDeploymentPayload } from "@/lib/deployment-payload-generator";
+import { useCredentials } from "@/hooks/use-credentials";
+import { useProjectSettings } from "@/hooks/use-repositories";
+import type { Credential } from "@/types/credential";
+
+// ─── Pre-flight checklist ─────────────────────────────────────────────────────
+
+interface PreflightItem {
+  id: string;
+  label: string;
+  status: "ok" | "warn" | "fail" | "loading";
+  detail?: string;
+  actionLabel?: string;
+  actionHref?: string;
+}
+
+function PreflightIcon({ status }: { status: PreflightItem["status"] }) {
+  if (status === "loading") return <RefreshCw className="w-3.5 h-3.5 animate-spin text-zinc-500" />;
+  if (status === "ok")      return <CheckCircle2 className="w-3.5 h-3.5 text-green-400" />;
+  if (status === "warn")    return <AlertTriangle className="w-3.5 h-3.5 text-yellow-400" />;
+  return <XCircle className="w-3.5 h-3.5 text-red-400" />;
+}
+
+function PreflightChecklist({ items }: { items: PreflightItem[] }) {
+  return (
+    <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 divide-y divide-zinc-800">
+      {items.map((item) => (
+        <div key={item.id} className="flex items-start gap-3 px-4 py-2.5">
+          <PreflightIcon status={item.status} />
+          <div className="flex-1 min-w-0">
+            <p className={`text-xs font-medium ${
+              item.status === "fail" ? "text-red-300" :
+              item.status === "warn" ? "text-yellow-300" :
+              item.status === "ok"   ? "text-green-300" : "text-zinc-400"
+            }`}>{item.label}</p>
+            {item.detail && (
+              <p className="text-[10px] text-zinc-500 mt-0.5 leading-relaxed">{item.detail}</p>
+            )}
+          </div>
+          {item.actionLabel && item.actionHref && (
+            <a
+              href={item.actionHref}
+              className="shrink-0 flex items-center gap-1 text-[10px] text-primary hover:text-primary/80 font-medium"
+            >
+              {item.actionLabel}
+              <ExternalLink className="w-2.5 h-2.5" />
+            </a>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ─── Build preflight items from live data ─────────────────────────────────────
+
+function buildPreflightItems(opts: {
+  credentials: Credential[] | undefined;
+  credsLoading: boolean;
+  repoLinked: boolean | undefined;
+  repoLoading: boolean;
+  projectSelected: boolean;
+  payloadStatus: "READY" | "INCOMPLETE" | undefined;
+  missingRequirements: string[];
+}): PreflightItem[] {
+  const { credentials, credsLoading, repoLinked, repoLoading, projectSelected, payloadStatus, missingRequirements } = opts;
+
+  // Credential check
+  const hasVercel = credentials?.some(c => c.provider === "vercel");
+  const hasRender = credentials?.some(c => c.provider === "render");
+  const hasNeon   = credentials?.some(c => c.provider === "neon");
+  const credCount = [hasVercel, hasRender, hasNeon].filter(Boolean).length;
+
+  let credStatus: PreflightItem["status"] = "loading";
+  let credDetail = "";
+  if (!credsLoading) {
+    if (credCount === 0) {
+      credStatus = "fail";
+      credDetail = "Add at least one provider credential in the Vault to deploy.";
+    } else if (credCount < 3) {
+      const missing = [!hasVercel && "Vercel", !hasRender && "Render", !hasNeon && "Neon"].filter(Boolean).join(", ");
+      credStatus = "warn";
+      credDetail = `Missing: ${missing}. Those steps will be skipped during deployment.`;
+    } else {
+      credStatus = "ok";
+      credDetail = "Vercel, Render, and Neon credentials are present.";
+    }
+  }
+
+  // Repo check
+  let repoStatus: PreflightItem["status"] = "loading";
+  let repoDetail = "";
+  if (!projectSelected) {
+    repoStatus = "warn";
+    repoDetail = "Select a project to check its repository connection.";
+  } else if (!repoLoading) {
+    if (repoLinked) {
+      repoStatus = "ok";
+      repoDetail = "A GitHub repository is connected to this project.";
+    } else {
+      repoStatus = "warn";
+      repoDetail = "No repo linked — providers will create a project without a Git connection.";
+    }
+  }
+
+  // Payload / plan check
+  let planStatus: PreflightItem["status"] = "warn";
+  let planDetail = "";
+  if (!projectSelected) {
+    planStatus = "warn";
+    planDetail = "Select a project to check its deployment plan.";
+  } else if (payloadStatus === "READY") {
+    planStatus = "ok";
+    planDetail = "All required fields are resolved.";
+  } else if (payloadStatus === "INCOMPLETE") {
+    planStatus = "warn";
+    planDetail = `Missing answers: ${missingRequirements.join(", ")}. Deployment will proceed with detected defaults.`;
+  } else {
+    planDetail = "No deployment plan yet — run analysis from the Readiness page first.";
+  }
+
+  return [
+    {
+      id:          "credentials",
+      label:       "Provider credentials",
+      status:      credStatus,
+      detail:      credDetail,
+      actionLabel: credCount === 0 ? "Open Vault" : undefined,
+      actionHref:  credCount === 0 ? "#/vault" : undefined,
+    },
+    {
+      id:     "repo",
+      label:  "Repository connection",
+      status: repoStatus,
+      detail: repoDetail,
+    },
+    {
+      id:     "plan",
+      label:  "Deployment plan",
+      status: planStatus,
+      detail: planDetail,
+    },
+  ];
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function DeploymentRunPage() {
-  const [activeRunId, setActiveRunId] = useState<string | null>(null);
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const search = useSearch();
+  const [, navigate] = useLocation();
 
-  // Projects list for the project picker
+  // Read ?project= from URL to allow pre-selection from the readiness page
+  const preselectedProjectId = useMemo(() => {
+    const params = new URLSearchParams(search);
+    return params.get("project") ?? null;
+  }, [search]);
+
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(preselectedProjectId);
+
+  // Sync pre-selected project when URL param changes
+  useEffect(() => {
+    if (preselectedProjectId) setSelectedProjectId(preselectedProjectId);
+  }, [preselectedProjectId]);
+
+  // Projects list
   const { data: projectsData } = useListProjects({ limit: 50, status: "all" });
   const projects = projectsData?.items ?? [];
 
@@ -47,22 +210,33 @@ export default function DeploymentRunPage() {
   // Logs for active/selected run
   const { data: logs = [] } = useDeploymentLogs(activeRunId, isActive);
 
-  // Fetch structured plan + questions for the selected project so the payload
-  // can be computed and forwarded to the deployment pipeline. Both hooks are
-  // disabled when no project is selected (enabled: !!projectId inside each).
+  // Plan + questions for the selected project
   const { data: structuredPlan } = useStructuredPlan(selectedProjectId ?? "");
   const { data: smartQuestions = [] } = useSmartQuestions(selectedProjectId ?? "");
 
-  // Compute deployment payload from plan + questions (no answers on this page —
-  // the plan's detected values are still forwarded; UNKNOWN fields stay UNKNOWN).
-  // This becomes the source-of-truth input for the orchestrator.
   const deploymentPayload = useMemo(
-    () =>
-      structuredPlan
-        ? generateDeploymentPayload(structuredPlan, smartQuestions, {})
-        : undefined,
+    () => structuredPlan ? generateDeploymentPayload(structuredPlan, smartQuestions, {}) : undefined,
     [structuredPlan, smartQuestions],
   );
+
+  // Pre-flight data
+  const { data: credentials, isLoading: credsLoading } = useCredentials();
+  const { data: projectSettingsData, isLoading: repoLoading } = useProjectSettings(selectedProjectId ?? "");
+  const repoLinked = projectSettingsData
+    ? !!(projectSettingsData.repository || projectSettingsData.settings?.repositoryId)
+    : undefined;
+
+  const preflightItems = buildPreflightItems({
+    credentials,
+    credsLoading,
+    repoLinked,
+    repoLoading: !!selectedProjectId && repoLoading,
+    projectSelected: !!selectedProjectId,
+    payloadStatus: deploymentPayload?.status,
+    missingRequirements: deploymentPayload?.missingRequirements ?? [],
+  });
+
+  const hasNoCreds = !credsLoading && (credentials?.length === 0);
 
   // Mutations
   const startMutation = useStartDeployment();
@@ -73,6 +247,16 @@ export default function DeploymentRunPage() {
     if (!selectedProjectId) {
       toast.error("Select a project first");
       return;
+    }
+    if (hasNoCreds) {
+      toast.error("Add at least one provider credential in the Vault before deploying");
+      return;
+    }
+    if (deploymentPayload?.status === "INCOMPLETE" && deploymentPayload.missingRequirements.length > 0) {
+      toast.warning(
+        `Deploying with incomplete plan — missing: ${deploymentPayload.missingRequirements.join(", ")}`,
+        { duration: 5000 },
+      );
     }
     try {
       const run = await startMutation.mutateAsync({
@@ -104,6 +288,12 @@ export default function DeploymentRunPage() {
     } catch {
       toast.error("Failed to retry deployment");
     }
+  }
+
+  function handleSelectProject(id: string) {
+    setSelectedProjectId(id);
+    // Keep URL clean — replace ?project= param
+    navigate(`/deploy?project=${id}`, { replace: true });
   }
 
   return (
@@ -141,7 +331,7 @@ export default function DeploymentRunPage() {
                 <DropdownMenuItem
                   key={p.id}
                   className="text-xs"
-                  onClick={() => setSelectedProjectId(p.id)}
+                  onClick={() => handleSelectProject(p.id)}
                 >
                   {p.name}
                 </DropdownMenuItem>
@@ -152,8 +342,9 @@ export default function DeploymentRunPage() {
           <Button
             size="sm"
             onClick={handleStart}
-            disabled={startMutation.isPending || !selectedProjectId}
+            disabled={startMutation.isPending || !selectedProjectId || hasNoCreds}
             className="gap-2 text-xs"
+            title={hasNoCreds ? "Add credentials in the Vault before deploying" : undefined}
           >
             {startMutation.isPending ? (
               <><RefreshCw className="w-3.5 h-3.5 animate-spin" />Starting…</>
@@ -177,12 +368,9 @@ export default function DeploymentRunPage() {
               <p className="text-xs text-muted-foreground text-center py-8 font-mono">Loading…</p>
             )}
             {!runsLoading && runs.length === 0 && (
-              <div className="text-center py-12 px-4">
+              <div className="text-center py-8 px-4">
                 <Rocket className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
                 <p className="text-xs text-muted-foreground">No deployments yet</p>
-                <p className="text-[10px] text-muted-foreground/60 mt-1">
-                  Select a project and click Deploy Now
-                </p>
               </div>
             )}
             {runs.map((run) => (
@@ -199,13 +387,10 @@ export default function DeploymentRunPage() {
                   <span className="font-mono text-muted-foreground">{run.id.slice(0, 8)}</span>
                   <span
                     className={`text-[10px] font-mono ${
-                      run.status === "completed"
-                        ? "text-green-400"
-                        : run.status === "failed"
-                        ? "text-red-400"
-                        : run.status === "cancelled"
-                        ? "text-slate-500"
-                        : "text-primary animate-pulse"
+                      run.status === "completed"  ? "text-green-400" :
+                      run.status === "failed"     ? "text-red-400" :
+                      run.status === "cancelled"  ? "text-slate-500" :
+                      "text-primary animate-pulse"
                     }`}
                   >
                     {run.status.replace(/_/g, " ")}
@@ -225,39 +410,49 @@ export default function DeploymentRunPage() {
         {/* Right: Main content */}
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
           {!displayRun ? (
-            /* Empty state */
-            <div className="flex-1 flex items-center justify-center p-8">
-              <div className="text-center max-w-sm">
-                <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
-                  <Rocket className="w-8 h-8 text-primary" />
+            /* Empty state — show preflight checklist */
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className="max-w-md mx-auto space-y-5">
+                <div className="text-center">
+                  <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3">
+                    <Rocket className="w-7 h-7 text-primary" />
+                  </div>
+                  <h3 className="text-base font-semibold mb-1">Ready to deploy?</h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    Check the requirements below, then select a project and click{" "}
+                    <span className="text-primary font-medium">Deploy Now</span>.
+                  </p>
                 </div>
-                <h3 className="text-base font-semibold mb-2">One-Click Deployment</h3>
-                <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
-                  Add credentials in the Vault, connect a repository, then deploy your full stack to Vercel, Render, and Neon with a single click.
-                </p>
-                <div className="text-xs text-left space-y-2 bg-muted/30 rounded-lg p-4 font-mono">
-                  <div className="flex items-center gap-2">
-                    <AlertCircle className="w-3 h-3 text-primary shrink-0" />
-                    <span>Add Vercel, Render &amp; Neon credentials in Vault</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <AlertCircle className="w-3 h-3 text-primary shrink-0" />
-                    <span>Connect a GitHub repository</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <AlertCircle className="w-3 h-3 text-primary shrink-0" />
-                    <span>Generate a Deployment Plan (optional)</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Play className="w-3 h-3 text-green-400 shrink-0" />
-                    <span>Select your project and click Deploy Now</span>
-                  </div>
+
+                <PreflightChecklist items={preflightItems} />
+
+                {hasNoCreds && (
+                  <Card className="border-red-500/30 bg-red-500/5">
+                    <CardContent className="pt-4 pb-3">
+                      <div className="flex items-start gap-2">
+                        <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="text-xs font-semibold text-red-300">Credentials required</p>
+                          <p className="text-[11px] text-red-300/70 mt-0.5">
+                            Go to <strong>Vault</strong> in the sidebar and add your Vercel, Render,
+                            or Neon API tokens. At least one is required to deploy.
+                          </p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                <div className="text-[10px] text-muted-foreground/50 text-center font-mono space-y-1">
+                  <p>Vercel — frontend hosting</p>
+                  <p>Render — backend / API server</p>
+                  <p>Neon — PostgreSQL database</p>
                 </div>
               </div>
             </div>
           ) : (
             <div className="flex-1 min-h-0 grid grid-cols-2 gap-0">
-              {/* Left column: Status + Summary */}
+              {/* Left column: Status + Summary + Preflight */}
               <div className="border-r p-4 overflow-y-auto space-y-4">
                 <DeploymentStatusCard
                   run={displayRun}
@@ -269,6 +464,17 @@ export default function DeploymentRunPage() {
                 {isTerminalStatus(displayRun.status) && (
                   <DeploymentSummary run={displayRun} />
                 )}
+                {/* Preflight always visible in run view */}
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                      Pre-flight Status
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <PreflightChecklist items={preflightItems} />
+                  </CardContent>
+                </Card>
               </div>
 
               {/* Right column: Logs */}

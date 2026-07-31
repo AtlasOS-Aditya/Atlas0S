@@ -82,13 +82,17 @@ function headers(token: string): Record<string, string> {
 /**
  * Normalize a project name to "atlas-{lowercase-with-hyphens}" form.
  * Mirrors the naming convention used by the Vercel and Render deployers.
+ *
+ * Does NOT double-prefix: if the base already starts with "atlas-" the prefix
+ * is not added again (e.g. "atlas-project" → "atlas-project", not "atlas-atlas-project").
  */
 export function normalizeName(name: string): string {
   const base = name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  return `atlas-${base}`.slice(0, 63);
+  const prefixed = base.startsWith("atlas-") ? base : `atlas-${base}`;
+  return prefixed.slice(0, 63);
 }
 
 // ─── Connector ────────────────────────────────────────────────────────────────

@@ -16,3 +16,4 @@
 - [Atlas OS intelligence pipeline bug fixes](atlas-os-mission-bugfix-pipeline.md) — BUG-001–013 root causes and fixes: Vue false-positive, monorepo root pkg.json blindness, zero deps, auth readiness penalty, file tree sort
 - [Atlas OS SSoT (Task 1)](atlas-os-mission-ssot.md) — AIContext extended, plan-generator outputDir fix, hasBackend guard, missingFields[], GitHub auto-use, 26 regression tests
 - [Atlas OS ZIP path mismatch](atlas-os-zip-path-mismatch.md) — loadZipContent must store content under rawPath too; lib/db dist goes stale after task-agent merges, rebuild with tsc --build
+- [Atlas OS deploy pipeline bugs](atlas-os-deploy-pipeline.md) — 3 bugs fixed: Vercel null repo, Render no-repo skip, Neon double-prefix; Neon key invalid (user must replace)
