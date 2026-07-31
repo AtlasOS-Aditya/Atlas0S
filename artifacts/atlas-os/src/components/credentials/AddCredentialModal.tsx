@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { X, Eye, EyeOff, Loader2, Plus } from "lucide-react";
+import { X, Eye, EyeOff, Loader2, Plus, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import type { CredentialProvider } from "@/types/credential";
-import { PROVIDER_LABELS, PROVIDER_DESCRIPTIONS } from "@/types/credential";
+import { PROVIDER_LABELS, PROVIDER_DESCRIPTIONS, PROVIDER_TOKEN_URLS, PROVIDER_TOKEN_LABELS } from "@/types/credential";
 import { useCreateCredential } from "@/hooks/use-credentials";
 
 const PROVIDERS: CredentialProvider[] = ["github", "vercel", "render", "neon"];
@@ -67,7 +67,18 @@ export function AddCredentialModal({ onClose }: Props) {
                 </button>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">{PROVIDER_DESCRIPTIONS[provider]}</p>
+            <div className="flex items-start justify-between mt-1">
+              <p className="text-xs text-muted-foreground">{PROVIDER_DESCRIPTIONS[provider]}</p>
+              <a
+                href={PROVIDER_TOKEN_URLS[provider]}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-primary hover:underline flex items-center gap-0.5 whitespace-nowrap ml-3 flex-shrink-0"
+              >
+                {PROVIDER_TOKEN_LABELS[provider]}
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
           </div>
 
           {/* Name */}
