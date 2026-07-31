@@ -103,6 +103,8 @@ export class RenderDeployer {
       const isStaticSite = opts.serviceType === "static_site";
       log("info", `Creating Render ${isStaticSite ? "static site" : "web service"} "${safeName}"...`);
 
+      // Render API requires build/start commands nested under envSpecificDetails
+      // for non-static, non-docker services (web_service with a runtime env).
       const serviceBody: Record<string, unknown> = {
         type: isStaticSite ? "static_site" : "web_service",
         name: safeName,
@@ -117,11 +119,13 @@ export class RenderDeployer {
               pullRequestPreviewsEnabled: "yes",
             }
           : {
-              env:          "node",
-              region:       "oregon",
-              plan:         "free",
-              buildCommand: opts.buildCommand ?? "npm install && npm run build",
-              startCommand: opts.startCommand ?? "npm start",
+              env:    "node",
+              region: "oregon",
+              plan:   "free",
+              envSpecificDetails: {
+                buildCommand: opts.buildCommand ?? "npm install && npm run build",
+                startCommand: opts.startCommand ?? "npm start",
+              },
             },
       };
       if (opts.envVars && Object.keys(opts.envVars).length > 0) {
@@ -137,8 +141,23 @@ export class RenderDeployer {
 
       if (!createRes.ok) {
         let detail = "";
-        try { detail = JSON.stringify(await createRes.json()); } catch { /* ignore */ }
-        const msg = `Failed to create Render service: HTTP ${createRes.status} ${detail}`;
+        let detailBody: Record<string, unknown> = {};
+        try { detailBody = (await createRes.json()) as Record<string, unknown>; detail = JSON.stringify(detailBody); } catch { /* ignore */ }
+
+        // "branch X does not exist in the repository" is Render's way of saying
+        // it cannot access the repo — typically because the GitHub account hasn't
+        // been connected to Render via OAuth. Give a clear, actionable message.
+        const detailStr = (detailBody?.message ?? detail ?? "") as string;
+        const isGitHubAuthError =
+          createRes.status === 400 &&
+          (detailStr.includes("does not exist in the repository") ||
+           detailStr.includes("could not be found") ||
+           detailStr.includes("repository") ||
+           detailStr.includes("repo"));
+
+        const msg = isGitHubAuthError
+          ? `Render cannot access the repository — connect your GitHub account to Render via the Render dashboard (Account → GitHub) and retry. (${detailStr})`
+          : `Failed to create Render service: HTTP ${createRes.status} ${detail}`;
         log("error", msg);
         return { success: false, message: msg, logs };
       }

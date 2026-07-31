@@ -130,6 +130,10 @@ export class VercelDeployer {
       // When no repo is connected the project is created without a git link;
       // auto-deploy will activate on the first push once the user connects one.
       const hasRealRepo = !!(opts.repoOwner && opts.repoName);
+      // Tracks whether the Vercel project actually ended up with a git link.
+      // May be set to false when the PAT account lacks a Login Connection and
+      // we fall back to creating the project without a git link.
+      let effectivelyHasGitLink = hasRealRepo;
 
       log("info", `Creating Vercel project "${safeName}"${hasRealRepo ? ` linked to ${opts.repoOwner}/${opts.repoName}` : " (no git link — connect a repo to enable auto-deploy)"}...`);
 
@@ -209,11 +213,58 @@ export class VercelDeployer {
           await this.upsertEnvVars(opts.token, project.id, envVarEntries, log);
         }
       } else if (!createRes.ok) {
-        let detail = "";
-        try { detail = JSON.stringify(await createRes.json()); } catch { /* ignore */ }
-        const msg = `Failed to create Vercel project: HTTP ${createRes.status} ${detail}`;
-        log("error", msg);
-        return { success: false, message: msg, logs };
+        // Vercel rejects git-linked project creation when the PAT account has no
+        // GitHub Login Connection wired up in Vercel. Detect this and fall back to
+        // creating the project without a git link — identical to the no-repo path.
+        let errorBody: Record<string, unknown> = {};
+        try { errorBody = (await createRes.json()) as Record<string, unknown>; } catch { /* ignore */ }
+        const errMsg = (errorBody?.error as { message?: string } | undefined)?.message ?? "";
+        const isLoginConnectionError =
+          createRes.status === 400 &&
+          (errMsg.includes("Login Connection") || errMsg.includes("Failed to link"));
+
+        if (isLoginConnectionError && hasRealRepo) {
+          // Retry without the git link
+          log("warning", `Vercel cannot link the GitHub repo via PAT — creating project without git connection. To enable auto-deploy, connect GitHub via the Vercel dashboard.`);
+          const fallbackBody: Record<string, unknown> = { name: safeName };
+          if (opts.framework)       fallbackBody["framework"]       = opts.framework;
+          if (opts.buildCommand)    fallbackBody["buildCommand"]    = opts.buildCommand;
+          if (opts.outputDirectory) fallbackBody["outputDirectory"] = opts.outputDirectory;
+          if (envVarEntries.length > 0) {
+            fallbackBody["environmentVariables"] = envVarEntries.map(([key, value]) => ({
+              key, value, target: ["production", "preview", "development"], type: "plain",
+            }));
+          }
+          const fallbackRes = await rf(`${BASE}/v9/projects`, {
+            method: "POST",
+            headers: headers(opts.token),
+            body: JSON.stringify(fallbackBody),
+          });
+          if (fallbackRes.status === 409) {
+            // Already exists — fetch it
+            const getRes = await rf(`${BASE}/v9/projects/${safeName}`, { headers: headers(opts.token) });
+            if (!getRes.ok) {
+              const msg = `Could not retrieve existing project: HTTP ${getRes.status}`;
+              log("error", msg); return { success: false, message: msg, logs };
+            }
+            project = (await getRes.json()) as VercelProject;
+            log("info", `Retrieved existing Vercel project (id: ${project.id})`);
+          } else if (!fallbackRes.ok) {
+            let d = ""; try { d = JSON.stringify(await fallbackRes.json()); } catch { /* ignore */ }
+            const msg = `Failed to create Vercel project (fallback): HTTP ${fallbackRes.status} ${d}`;
+            log("error", msg); return { success: false, message: msg, logs };
+          } else {
+            project = (await fallbackRes.json()) as VercelProject;
+            isNewProject = true;
+            log("success", `Vercel project created without git link (id: ${project.id})`);
+          }
+          effectivelyHasGitLink = false;
+        } else {
+          let detail = ""; try { detail = JSON.stringify(errorBody); } catch { /* ignore */ }
+          const msg = `Failed to create Vercel project: HTTP ${createRes.status} ${detail}`;
+          log("error", msg);
+          return { success: false, message: msg, logs };
+        }
       } else {
         project = (await createRes.json()) as VercelProject;
         isNewProject = true;
@@ -234,7 +285,7 @@ export class VercelDeployer {
         deploymentUrl,
       };
 
-      if (!hasRealRepo) {
+      if (!effectivelyHasGitLink) {
         log("info",    "No repository linked — skipping initial deployment trigger");
         log("info",    "To activate auto-deploy: connect a GitHub repository via Vercel dashboard, then push to trigger the first build");
         log("info",    `Expected production URL: ${deploymentUrl}`);
