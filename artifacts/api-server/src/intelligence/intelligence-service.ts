@@ -66,14 +66,19 @@ function safeParseJson<T>(content: string): T | null {
   try { return JSON.parse(content) as T; } catch { return null; }
 }
 
-/** Load content of key files from the stored ZIP */
-async function loadZipContent(
+/**
+ * Load content of key files from the stored ZIP.
+ * @param storageOverride - Optional storage plugin override (used in unit tests).
+ * @internal The second parameter is exported for unit-testing only.
+ */
+export async function loadZipContent(
   projectId: string,
+  storageOverride?: IStorageProviderPlugin,
 ): Promise<Map<string, string>> {
   const contentMap = new Map<string, string>();
 
   try {
-    const storage = getStorage();
+    const storage = storageOverride ?? getStorage();
     const objects = await storage.list(`projects/${projectId}/uploads/`, { recursive: true });
     const zipObject = objects.find(o => o.key.toLowerCase().endsWith(".zip"));
     if (!zipObject) return contentMap;

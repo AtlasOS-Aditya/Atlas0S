@@ -7,7 +7,11 @@
  * These tests run on synthetic in-memory contexts — no DB, no ZIP, no network.
  * They guard against the BUGs fixed in the session (001–013) and the SSoT changes.
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import AdmZip from "adm-zip";
 import { v4 as uuidv4 } from "uuid";
 import { generateReport } from "./report-generator";
 import { contextBuilder } from "../ai-engine/context/context-builder";
@@ -16,6 +20,9 @@ import { smartQuestionsEngine } from "../deployment-planner/smart-questions-engi
 import { decisionEngine } from "../ai-engine/decision/decision-engine";
 import { normalizeTitle } from "./utils/deduplicate-recommendations";
 import type { DetectionContext, PackageJsonContent } from "./types";
+import { LocalStoragePlugin } from "../plugins/implementations/local-storage-plugin";
+import { loadZipContent } from "./intelligence-service";
+import type { StorageObject } from "../plugins/interfaces/storage-provider-plugin";
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -515,5 +522,171 @@ describe("Express API + Drizzle + npm", () => {
     const decisionRecs = decisionResult.decisions.flatMap(d => d.recommendations);
     const overlapping = decisionRecs.filter(r => reportKeys.has(normalizeTitle(r.title)));
     expect(overlapping).toHaveLength(0);
+  });
+});
+
+// ─── LocalStoragePlugin.list — recursive walk ─────────────────────────────────
+//
+// Guards against the original bug: list() was non-recursive, so a ZIP stored
+// one level below the scanned prefix was silently skipped, causing every
+// uploaded-project analysis to return zero results.
+
+describe("LocalStoragePlugin.list — recursive subdirectory walk", () => {
+  let tmpDir: string;
+
+  afterEach(() => {
+    if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("non-recursive list does NOT find files in subdirectories", () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "atlas-storage-test-"));
+    const plugin = new LocalStoragePlugin(tmpDir);
+
+    // Simulate: uploads/{projectId}/uploads/{uploadId}/file.zip
+    const key = "projects/proj-1/uploads/upload-abc/project.zip";
+    const filePath = path.join(tmpDir, key);
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, "dummy");
+
+    // Non-recursive scan of the prefix stops at the first level — misses the file
+    return plugin.list("projects/proj-1/uploads").then(results => {
+      expect(results.find(o => o.key.endsWith(".zip"))).toBeUndefined();
+    });
+  });
+
+  it("recursive list finds a .zip stored one subdirectory below the prefix", () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "atlas-storage-test-"));
+    const plugin = new LocalStoragePlugin(tmpDir);
+
+    // Real upload layout: uploads/{projectId}/uploads/{uploadId}/file.zip
+    const key = "projects/proj-1/uploads/upload-abc/project.zip";
+    const filePath = path.join(tmpDir, key);
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, "dummy-zip-content");
+
+    return plugin.list("projects/proj-1/uploads", { recursive: true }).then(results => {
+      const zipEntry = results.find(o => o.key.endsWith(".zip"));
+      expect(zipEntry).toBeDefined();
+      expect(zipEntry!.key).toBe(key);
+    });
+  });
+
+  it("recursive list returns all files across multiple subdirectory levels", () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "atlas-storage-test-"));
+    const plugin = new LocalStoragePlugin(tmpDir);
+
+    const keys = [
+      "prefix/a/file1.txt",
+      "prefix/a/b/file2.txt",
+      "prefix/a/b/c/file3.txt",
+    ];
+    for (const k of keys) {
+      const fp = path.join(tmpDir, k);
+      fs.mkdirSync(path.dirname(fp), { recursive: true });
+      fs.writeFileSync(fp, "content");
+    }
+
+    return plugin.list("prefix", { recursive: true }).then(results => {
+      const resultKeys = results.map(o => o.key).sort();
+      expect(resultKeys).toEqual([...keys].sort());
+    });
+  });
+});
+
+// ─── loadZipContent — subdirectory storage layout ────────────────────────────
+//
+// The real upload layout is:  projects/{projectId}/uploads/{uploadId}/file.zip
+// loadZipContent calls storage.list('projects/{projectId}/uploads/', { recursive: true })
+// so that it finds the ZIP even though it is one directory deeper than the prefix.
+//
+// These tests inject a minimal mock storage so no DB or file system is needed.
+
+/** Minimal in-memory storage mock for loadZipContent testing */
+function makeStorageMock(
+  objects: StorageObject[],
+  buffers: Map<string, Buffer>,
+) {
+  return {
+    async list(_prefix?: string, _opts?: { recursive?: boolean }) {
+      return objects;
+    },
+    async download(key: string) {
+      const buf = buffers.get(key);
+      if (!buf) throw new Error(`Mock storage: key not found: ${key}`);
+      return buf;
+    },
+    async upload() { return objects[0]!; },
+    async delete() { /* no-op */ },
+    async getUrl(key: string) { return `/uploads/${key}`; },
+    async isConfigured() { return true; },
+  };
+}
+
+/** Build a ZIP buffer containing a single package.json with the given content */
+function buildZipBuffer(
+  entryName: string,
+  pkgContent: object,
+): Buffer {
+  const zip = new AdmZip();
+  zip.addFile(entryName, Buffer.from(JSON.stringify(pkgContent)));
+  return zip.toBuffer();
+}
+
+describe("loadZipContent — subdirectory storage layout", () => {
+  it("finds the ZIP when it is stored one directory below the scanned prefix", async () => {
+    const projectId = "proj-subdir-test";
+    // Real upload path: projects/{projectId}/uploads/{uploadId}/archive.zip
+    const zipKey = `projects/${projectId}/uploads/upload-xyz/archive.zip`;
+
+    const pkg = { name: "test-app", version: "1.0.0", dependencies: { express: "^4" } };
+    const zipBuf = buildZipBuffer("package.json", pkg);
+
+    const mock = makeStorageMock(
+      [{ key: zipKey, sizeBytes: zipBuf.length, lastModified: new Date(), url: `/uploads/${zipKey}` }],
+      new Map([[zipKey, zipBuf]]),
+    );
+
+    const contentMap = await loadZipContent(projectId, mock as never);
+
+    // package.json should be present under the bare basename key
+    expect(contentMap.has("package.json")).toBe(true);
+
+    const parsed = JSON.parse(contentMap.get("package.json")!);
+    expect(parsed.name).toBe("test-app");
+  });
+
+  it("returns an empty map when no ZIP exists at or below the prefix", async () => {
+    const projectId = "proj-no-zip";
+    const mock = makeStorageMock([], new Map());
+
+    const contentMap = await loadZipContent(projectId, mock as never);
+    expect(contentMap.size).toBe(0);
+  });
+
+  it("correctly strips ZIP root prefix and exposes normalised key filenames", async () => {
+    const projectId = "proj-prefix-strip";
+    const zipKey = `projects/${projectId}/uploads/u1/code.zip`;
+
+    // ZIP has a root folder: "my-project/package.json"
+    const pkg = { name: "prefixed-app", scripts: { build: "vite build" } };
+    const zip = new AdmZip();
+    zip.addFile("my-project/", Buffer.alloc(0)); // root dir entry
+    zip.addFile("my-project/package.json", Buffer.from(JSON.stringify(pkg)));
+    const zipBuf = zip.toBuffer();
+
+    const mock = makeStorageMock(
+      [{ key: zipKey, sizeBytes: zipBuf.length, lastModified: new Date(), url: "" }],
+      new Map([[zipKey, zipBuf]]),
+    );
+
+    const contentMap = await loadZipContent(projectId, mock as never);
+
+    // Normalised key (root prefix stripped) must be present
+    expect(contentMap.has("package.json")).toBe(true);
+    // Raw prefixed key must also be present (for DB path lookups)
+    expect(contentMap.has("my-project/package.json")).toBe(true);
+
+    const parsed = JSON.parse(contentMap.get("package.json")!);
+    expect(parsed.name).toBe("prefixed-app");
   });
 });
