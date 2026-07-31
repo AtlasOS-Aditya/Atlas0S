@@ -179,25 +179,39 @@ export class NeonConnector {
     try {
       const safeName = normalizeName(opts.projectName ?? "database");
 
-      // ── 1. List existing projects (with org-key fallback) ────────────────────
+      // ── 1. Pre-process token — strip embedded |org:<id> suffix upfront ───────
+      // Organization keys are stored as "<api_key>|org:<org_id>".
+      // We must separate them BEFORE the first HTTP call so the Authorization
+      // header only ever contains the bare API key.
+      let activeToken = opts.token;
+      let orgId: string | undefined;
+      const orgSuffix = opts.token.match(/^(.+?)\|org:(org-[a-zA-Z0-9_-]+)$/);
+      if (orgSuffix) {
+        activeToken = orgSuffix[1];
+        orgId = orgSuffix[2];
+        log("info", `Organization API key — using org ${orgId}`);
+      }
+
+      // ── 2. List existing projects ────────────────────────────────────────────
       log("info", `Looking up Neon projects for "${safeName}"...`);
 
-      let listUrl = `${BASE}/projects?limit=100`;
-      let listRes = await rf(listUrl, { headers: headers(opts.token) });
+      let listUrl = orgId
+        ? `${BASE}/projects?limit=100&org_id=${orgId}`
+        : `${BASE}/projects?limit=100`;
+      let listRes = await rf(listUrl, { headers: headers(activeToken) });
 
-      // Organization API keys return 400 "org_id is required".
-      // Auto-resolve via embedded suffix, /v2/organizations, or /v2/users/me.
-      let activeToken = opts.token;
-      if (listRes.status === 400) {
+      // If org_id was not embedded and the key requires one, try to auto-discover it.
+      if (!orgId && listRes.status === 400) {
         let bodyText = "";
         try { bodyText = await listRes.text(); } catch { /* ignore */ }
         if (bodyText.includes("org_id is required")) {
           log("info", "Organization API key detected — resolving org_id...");
-          const resolved = await resolveOrgId(opts.token, warn);
+          const resolved = await resolveOrgId(activeToken, warn);
           if (resolved) {
             activeToken = resolved.cleanToken;
-            log("info", `Using organization ${resolved.orgId}`);
-            listUrl = `${BASE}/projects?limit=100&org_id=${resolved.orgId}`;
+            orgId = resolved.orgId;
+            log("info", `Using organization ${orgId}`);
+            listUrl = `${BASE}/projects?limit=100&org_id=${orgId}`;
             listRes = await rf(listUrl, { headers: headers(activeToken) });
           } else {
             const msg =
@@ -245,7 +259,14 @@ export class NeonConnector {
         const createRes = await rf(`${BASE}/projects`, {
           method: "POST",
           headers: headers(activeToken),
-          body: JSON.stringify({ project: { name: safeName, pg_version: 16 } }),
+          body: JSON.stringify({
+            project: {
+              name: safeName,
+              pg_version: 16,
+              // org_id is required in the body for organization API keys
+              ...(orgId ? { org_id: orgId } : {}),
+            },
+          }),
         }, PROVISION_TIMEOUT);
 
         if (!createRes.ok) {
