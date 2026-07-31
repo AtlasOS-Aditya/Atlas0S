@@ -69,10 +69,11 @@ export class CredentialService {
     }
 
     const endpoint = TEST_ENDPOINTS[cred.provider];
-    if (testUrl) (endpoint as { url: string }).url = testUrl;
+    // Use testUrl when present (Neon org key) rather than mutating the shared endpoint object.
+    const urlToFetch = testUrl ?? endpoint.url;
 
     try {
-      const res = await fetch(endpoint.url, {
+      const res = await fetch(urlToFetch, {
         headers: {
           Authorization: `Bearer ${testToken}`,
           "User-Agent": "Atlas-OS/1.0",
@@ -113,6 +114,18 @@ export class CredentialService {
         const msg = "Connected to Neon API successfully (organization key — org_id will be resolved automatically)";
         await credentialRepository.setTestResult(id, "valid", msg);
         return { success: true, message: msg };
+      }
+
+      // Neon org-key test: the API key was accepted but the org_id suffix is wrong.
+      // A 404 (or any non-401 failure) when querying with an explicit org_id means
+      // the org does not exist or this key has no access to it.
+      if (cred.provider === "neon" && testUrl) {
+        const msg =
+          res.status === 401
+            ? `Authentication failed — check your Neon API key`
+            : `Organization ID not found or inaccessible (HTTP ${res.status}) — verify the org_id in Neon Organization Settings`;
+        await credentialRepository.setTestResult(id, "invalid", msg);
+        return { success: false, message: msg };
       }
 
       const bodySnippet = body.slice(0, 200);

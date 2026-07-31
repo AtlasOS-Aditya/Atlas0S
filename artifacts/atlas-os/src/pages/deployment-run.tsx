@@ -101,12 +101,31 @@ function buildPreflightItems(opts: {
   const hasNeon   = credentials?.some(c => c.provider === "neon");
   const credCount = [hasVercel, hasRender, hasNeon].filter(Boolean).length;
 
+  // Check for invalid (failed test) credentials — Neon org_id mismatches show up here.
+  const invalidNeon   = credentials?.find(c => c.provider === "neon"   && c.status === "invalid");
+  const invalidVercel = credentials?.find(c => c.provider === "vercel" && c.status === "invalid");
+  const invalidRender = credentials?.find(c => c.provider === "render" && c.status === "invalid");
+  const anyInvalid    = invalidNeon ?? invalidVercel ?? invalidRender;
+
   let credStatus: PreflightItem["status"] = "loading";
   let credDetail = "";
   if (!credsLoading) {
     if (credCount === 0) {
       credStatus = "fail";
       credDetail = "Add at least one provider credential in the Vault to deploy.";
+    } else if (anyInvalid) {
+      // One or more saved credentials failed their last connection test.
+      const names = [
+        invalidVercel && "Vercel",
+        invalidRender && "Render",
+        invalidNeon   && "Neon",
+      ].filter(Boolean).join(", ");
+      credStatus = "fail";
+      // Surface the stored test message when only one provider is invalid (most helpful for Neon org_id errors).
+      const hint = [invalidVercel, invalidRender, invalidNeon].filter(Boolean).length === 1
+        ? (anyInvalid.testMessage ?? "Re-test the credential in the Vault.")
+        : "Re-test the highlighted credentials in the Vault.";
+      credDetail = `${names} credential${names.includes(",") ? "s" : ""} failed the last connection test — ${hint}`;
     } else if (credCount < 3) {
       const missing = [!hasVercel && "Vercel", !hasRender && "Render", !hasNeon && "Neon"].filter(Boolean).join(", ");
       credStatus = "warn";
