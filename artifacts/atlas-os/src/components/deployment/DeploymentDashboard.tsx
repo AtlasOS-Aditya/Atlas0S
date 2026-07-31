@@ -3,6 +3,7 @@ import {
   RefreshCw, Rocket, AlertTriangle, CheckCircle2, HelpCircle,
   BarChart3, List, FileText, ChevronDown,
 } from "lucide-react";
+import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { ReadinessScore, CategoryBar } from "./ReadinessScore";
 import { DeploymentChecklist } from "./DeploymentChecklist";
@@ -89,6 +90,7 @@ interface DeploymentDashboardProps {
 }
 
 export function DeploymentDashboard({ projects }: DeploymentDashboardProps) {
+  const [, navigate] = useLocation();
   const [projectId, setProjectId] = useState<string | null>(
     projects.length === 1 ? projects[0].id : null,
   );
@@ -133,19 +135,26 @@ export function DeploymentDashboard({ projects }: DeploymentDashboardProps) {
           </button>
         )}
         <div className="flex-1" />
-        {/* Deploy button — disabled until 100% */}
+        {/* Deploy button — navigates to /deploy with project pre-selected */}
         <button
-          disabled={!deployReady || !projectId}
+          disabled={!projectId}
+          onClick={() => projectId && navigate(`/deploy?project=${projectId}`)}
           className={cn(
             "flex items-center gap-2 px-4 py-2 rounded-md text-sm font-semibold transition-colors",
-            deployReady
+            deployReady && projectId
               ? "bg-green-600 hover:bg-green-500 text-white cursor-pointer"
+              : projectId
+              ? "bg-zinc-700 hover:bg-zinc-600 text-zinc-200 cursor-pointer"
               : "bg-zinc-800 text-zinc-500 cursor-not-allowed",
           )}
-          title={deployReady ? "Ready to deploy!" : `Readiness must reach 100% (currently ${score}%)`}
+          title={
+            !projectId      ? "Select a project first" :
+            deployReady     ? "Fully ready — deploy now!" :
+            `Score ${score}% — deploy anyway (incomplete plan)`
+          }
         >
           <Rocket className="w-4 h-4" />
-          {deployReady ? "Deploy Now" : `Deploy (${score}% ready)`}
+          {deployReady ? "Deploy Now" : projectId ? `Deploy (${score}% ready)` : "Deploy Now"}
         </button>
       </div>
 

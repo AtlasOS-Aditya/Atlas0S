@@ -56,8 +56,14 @@ interface VercelEnvListResponse {
 export interface VercelDeployOptions {
   token: string;
   projectName: string;
-  repoOwner: string;
-  repoName: string;
+  /**
+   * GitHub repo owner (e.g. "acme-corp"). Pass null when no repository is
+   * linked — the project will be created without a git connection and the
+   * initial deployment trigger will be skipped (auto-deploy fires on first push).
+   */
+  repoOwner: string | null;
+  /** GitHub repo name (e.g. "my-app"). Pass null when no repository is linked. */
+  repoName: string | null;
   branch: string;
   /**
    * Vercel framework API slug (e.g. "nextjs", "vite", "create-react-app").
@@ -120,15 +126,20 @@ export class VercelDeployer {
         .replace(/-+/g, "-")
         .slice(0, 52);
 
-      log("info", `Creating Vercel project "${safeName}"...`);
+      // Only link a git repository when both owner and name are real values.
+      // When no repo is connected the project is created without a git link;
+      // auto-deploy will activate on the first push once the user connects one.
+      const hasRealRepo = !!(opts.repoOwner && opts.repoName);
 
-      const projectBody: Record<string, unknown> = {
-        name: safeName,
-        gitRepository: {
+      log("info", `Creating Vercel project "${safeName}"${hasRealRepo ? ` linked to ${opts.repoOwner}/${opts.repoName}` : " (no git link — connect a repo to enable auto-deploy)"}...`);
+
+      const projectBody: Record<string, unknown> = { name: safeName };
+      if (hasRealRepo) {
+        projectBody["gitRepository"] = {
           type: "github",
           repo: `${opts.repoOwner}/${opts.repoName}`,
-        },
-      };
+        };
+      }
       if (opts.framework)       projectBody["framework"]       = opts.framework;
       if (opts.buildCommand)    projectBody["buildCommand"]    = opts.buildCommand;
       if (opts.outputDirectory) projectBody["outputDirectory"] = opts.outputDirectory;
@@ -211,10 +222,32 @@ export class VercelDeployer {
 
       // ── 3. Trigger the first deployment ────────────────────────────────────
       //
-      // Key fix (Sprint T3 Blocker #2): previously sent repoId as "owner/repo"
-      // (a string), which Vercel rejects because it expects a numeric GitHub
-      // repository ID. By omitting repoId entirely, Vercel resolves the git
-      // source from the project's linked gitRepository — no numeric ID needed.
+      // Deployment triggers require a linked git repository. When no repo is
+      // connected, skip the trigger and return success — the project is set up
+      // and auto-deploy will fire once the user connects a GitHub repo and pushes.
+      const deploymentUrl = project.alias?.[0]?.domain
+        ? `https://${project.alias[0].domain}`
+        : `https://${safeName}.vercel.app`;
+
+      const meta: DeploymentMeta = {
+        projectId: project.id,
+        deploymentUrl,
+      };
+
+      if (!hasRealRepo) {
+        log("info",    "No repository linked — skipping initial deployment trigger");
+        log("info",    "To activate auto-deploy: connect a GitHub repository via Vercel dashboard, then push to trigger the first build");
+        log("info",    `Expected production URL: ${deploymentUrl}`);
+        meta.deploymentStatus = "no_repo";
+        return {
+          success: true,
+          url: deploymentUrl,
+          message: `Vercel project "${safeName}" created (no git link) — connect a repo to deploy`,
+          logs,
+          deploymentMeta: meta,
+        };
+      }
+
       log("info", `Triggering ${isNewProject ? "first" : "new"} deployment from branch "${opts.branch}"...`);
 
       const deployBody: Record<string, unknown> = {
@@ -233,28 +266,22 @@ export class VercelDeployer {
         body: JSON.stringify(deployBody),
       });
 
-      // Fallback URL — used when the deployment trigger succeeds or we need to
-      // record a predictable URL while the deployment is building.
-      let deploymentUrl = project.alias?.[0]?.domain
-        ? `https://${project.alias[0].domain}`
-        : `https://${safeName}.vercel.app`;
-
-      const meta: DeploymentMeta = {
-        projectId: project.id,
-        deploymentUrl,
-      };
-
       if (deployRes.ok) {
         const deployment = (await deployRes.json()) as VercelDeployment;
         meta.deploymentId     = deployment.id;
         meta.deploymentStatus = deployment.readyState ?? "QUEUED";
-        if (deployment.url) {
-          meta.deploymentUrl = `https://${deployment.url}`;
-          deploymentUrl      = meta.deploymentUrl;
-        }
+        const builtUrl = deployment.url ? `https://${deployment.url}` : deploymentUrl;
+        meta.deploymentUrl = builtUrl;
         log("success", `Deployment queued (id: ${deployment.id}) — Vercel is building from ${opts.repoOwner}/${opts.repoName}@${opts.branch}`);
-        log("info",    `Deployment URL: ${deploymentUrl}`);
+        log("info",    `Deployment URL: ${builtUrl}`);
         log("info",    `Status: ${meta.deploymentStatus} — visit https://vercel.com/dashboard to monitor progress`);
+        return {
+          success: true,
+          url: builtUrl,
+          message: `Vercel project "${safeName}" ready — ${builtUrl}`,
+          logs,
+          deploymentMeta: meta,
+        };
       } else {
         // Trigger failed — usually because the GitHub App is not installed on
         // the repository. The project exists and auto-deploy will fire on the
@@ -265,15 +292,14 @@ export class VercelDeployer {
         log("warning", "The Vercel project was created successfully but the initial build could not be triggered");
         log("info",    "Auto-deploy will activate on the next push to the configured branch");
         log("info",    `Expected production URL: ${deploymentUrl}`);
+        return {
+          success: true,
+          url: deploymentUrl,
+          message: `Vercel project "${safeName}" ready — ${deploymentUrl}`,
+          logs,
+          deploymentMeta: meta,
+        };
       }
-
-      return {
-        success: true,
-        url: deploymentUrl,
-        message: `Vercel project "${safeName}" ready — ${deploymentUrl}`,
-        logs,
-        deploymentMeta: meta,
-      };
     } catch (err: unknown) {
       const msg =
         err instanceof Error && err.name === "TimeoutError"

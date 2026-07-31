@@ -298,8 +298,10 @@ export class DeploymentOrchestrator {
         vercelResult = await vercelDeployer.deploy({
           token: vercelCred.decrypted,
           projectName,
-          repoOwner: repoOwner ?? "unknown",
-          repoName: repoName ?? projectName,
+          // Pass null when no real repo — deployer creates project without git link
+          // and skips the build trigger (auto-deploy fires on first push).
+          repoOwner: repoOwner,
+          repoName: repoName,
           branch,
           // Use the API slug (e.g. "nextjs") instead of the display name
           // (e.g. "Next.js"). null = let Vercel auto-detect from the repo.
@@ -331,17 +333,27 @@ export class DeploymentOrchestrator {
     }
 
     // ── STEP 3: Deploy Backend (Render) ──────────────────────────────────────
+    // Render requires a valid GitHub/GitLab repo URL — it cannot create a service
+    // without one. Skip this step and emit a clear advisory when no repo is linked.
 
-    if (renderCred) {
+    if (renderCred && !repoUrl && !(repoOwner && repoName)) {
+      await log(runId, "backend", "warning",
+        "Skipping Render — no repository is connected to this project. " +
+        "Link a GitHub repository via Repositories → Connect, then retry to deploy the backend.",
+        "Render",
+      );
+    } else if (renderCred) {
       await setStatus(runId, "deploying_backend");
       await log(runId, "backend", "info", "Deploying backend to Render...", "Render");
+
+      const resolvedRepoUrl = repoUrl ?? `https://github.com/${repoOwner}/${repoName}`;
 
       let renderResult: ProviderDeployResult;
       try {
         renderResult = await renderDeployer.deploy({
           token: renderCred.decrypted,
           projectName,
-          repoUrl: repoUrl ?? `https://github.com/${repoOwner ?? "unknown"}/${repoName ?? projectName}`,
+          repoUrl: resolvedRepoUrl,
           branch,
           startCommand: payloadBackendStartCmd,
           outputDirectory: payloadFrontendOutputDir,
