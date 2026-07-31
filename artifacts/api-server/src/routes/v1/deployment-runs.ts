@@ -8,20 +8,33 @@ const router = Router();
 // ─── POST /deployments/start ──────────────────────────────────────────────────
 
 router.post("/start", async (req: Request, res: Response) => {
-  const { projectId, planId, payload } = req.body as {
+  const { projectId, planId, payload, steps } = req.body as {
     projectId?: string;
     planId?: string;
     payload?: DeploymentPayloadInput;
+    steps?: Array<"frontend" | "backend" | "database">;
   };
   if (!projectId?.trim()) {
     res.status(400).json({ success: false, error: "projectId is required" });
     return;
+  }
+  // Validate steps allowlist when provided
+  if (steps !== undefined) {
+    if (!Array.isArray(steps) || steps.some((s) => !["frontend", "backend", "database"].includes(s))) {
+      res.status(400).json({ success: false, error: "steps must be an array of 'frontend', 'backend', and/or 'database'" });
+      return;
+    }
+    if (steps.length === 0) {
+      res.status(400).json({ success: false, error: "steps must not be empty" });
+      return;
+    }
   }
   try {
     const run = await deploymentService.start({
       projectId: projectId.trim(),
       planId: planId ?? null,
       payload: payload ?? undefined,
+      steps: steps ?? undefined,
     });
     res.status(201).json({ success: true, data: run });
   } catch (err) {

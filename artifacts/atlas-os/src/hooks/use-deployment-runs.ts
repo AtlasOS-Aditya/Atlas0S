@@ -56,6 +56,11 @@ export interface StartDeploymentVariables {
   planId?: string | null;
   /** Optional deployment payload — forwarded to the orchestrator as the source of truth for build config. */
   payload?: DeploymentPayload;
+  /**
+   * Optional step filter. When provided, only the named steps run.
+   * Example: ["backend"] — skips Vercel and Neon, runs only Render.
+   */
+  steps?: Array<"frontend" | "backend" | "database">;
 }
 
 export function useStartDeployment() {

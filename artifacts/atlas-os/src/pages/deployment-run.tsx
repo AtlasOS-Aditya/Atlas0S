@@ -257,6 +257,16 @@ export default function DeploymentRunPage() {
 
   const hasNoCreds = !credsLoading && (credentials?.length === 0);
 
+  // "Deploy backend" is available when Render was skipped/failed in a previous run
+  // but a repo has since been linked. It starts a new backend-only run.
+  const hasRenderCred = credentials?.some(c => c.provider === "render");
+  const canDeployBackend =
+    !!displayRun &&
+    isTerminalStatus(displayRun.status) &&
+    !displayRun.backendUrl &&
+    !!hasRenderCred &&
+    !!repoLinked;
+
   // Mutations
   const startMutation = useStartDeployment();
   const cancelMutation = useCancelDeployment();
@@ -306,6 +316,24 @@ export default function DeploymentRunPage() {
       toast.success("Retry deployment started");
     } catch {
       toast.error("Failed to retry deployment");
+    }
+  }
+
+  async function handleDeployBackend() {
+    if (!selectedProjectId) {
+      toast.error("Select a project first");
+      return;
+    }
+    try {
+      const run = await startMutation.mutateAsync({
+        projectId: selectedProjectId,
+        payload: deploymentPayload,
+        steps: ["backend"],
+      });
+      setActiveRunId(run.id);
+      toast.success("Backend deployment started");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to start backend deployment");
     }
   }
 
@@ -477,8 +505,10 @@ export default function DeploymentRunPage() {
                   run={displayRun}
                   onCancel={!isTerminalStatus(displayRun.status) ? handleCancel : undefined}
                   onRetry={isTerminalStatus(displayRun.status) ? () => handleRetry(displayRun.id) : undefined}
+                  onDeployBackend={canDeployBackend ? handleDeployBackend : undefined}
                   cancelling={cancelMutation.isPending}
-                  retrying={retryMutation.isPending || startMutation.isPending}
+                  retrying={retryMutation.isPending}
+                  deployingBackend={startMutation.isPending}
                 />
                 {isTerminalStatus(displayRun.status) && (
                   <DeploymentSummary run={displayRun} />

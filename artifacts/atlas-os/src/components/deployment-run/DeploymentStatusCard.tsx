@@ -1,4 +1,4 @@
-import { Clock, CheckCircle2, XCircle, Ban, Loader2, ExternalLink } from "lucide-react";
+import { Clock, CheckCircle2, XCircle, Ban, Loader2, ExternalLink, Server } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,8 +13,10 @@ interface Props {
   run: DeploymentRun;
   onCancel?: () => void;
   onRetry?: () => void;
+  onDeployBackend?: () => void;
   cancelling?: boolean;
   retrying?: boolean;
+  deployingBackend?: boolean;
 }
 
 function StatusIcon({ status }: { status: DeploymentRun["status"] }) {
@@ -38,7 +40,7 @@ function stepIndex(status: string): number {
   return STEP_ORDER.indexOf(status);
 }
 
-export function DeploymentStatusCard({ run, onCancel, onRetry, cancelling, retrying }: Props) {
+export function DeploymentStatusCard({ run, onCancel, onRetry, onDeployBackend, cancelling, retrying, deployingBackend }: Props) {
   const terminal = isTerminalStatus(run.status);
   const currentIdx = stepIndex(run.status);
 
@@ -150,7 +152,7 @@ export function DeploymentStatusCard({ run, onCancel, onRetry, cancelling, retry
         </div>
 
         {/* Actions */}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {!terminal && onCancel && (
             <Button
               size="sm"
@@ -171,6 +173,19 @@ export function DeploymentStatusCard({ run, onCancel, onRetry, cancelling, retry
               className="text-xs border-primary/30 text-primary hover:bg-primary/10"
             >
               {retrying ? "Starting…" : "Retry Deployment"}
+            </Button>
+          )}
+          {terminal && onDeployBackend && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={onDeployBackend}
+              disabled={deployingBackend}
+              className="text-xs border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/10 gap-1.5"
+              title="Run only the Render (backend) step — Vercel and Neon will be skipped"
+            >
+              <Server className="w-3 h-3" />
+              {deployingBackend ? "Starting…" : "Deploy Backend"}
             </Button>
           )}
         </div>

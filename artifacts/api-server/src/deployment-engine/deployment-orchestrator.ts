@@ -79,8 +79,15 @@ export class DeploymentOrchestrator {
     projectId: string,
     planId: string | null,
     payload?: DeploymentPayloadInput,
+    steps?: Array<"frontend" | "backend" | "database">,
   ): Promise<void> {
-    logger.info({ runId, projectId, hasPayload: !!payload, payloadStatus: payload?.status }, "Deployment pipeline starting");
+    // When `steps` is provided it acts as an allowlist — only the named steps run.
+    // When omitted (undefined) every step runs (preserves existing behaviour).
+    const runFrontend  = !steps || steps.includes("frontend");
+    const runBackend   = !steps || steps.includes("backend");
+    const runDatabase  = !steps || steps.includes("database");
+
+    logger.info({ runId, projectId, hasPayload: !!payload, payloadStatus: payload?.status, steps: steps ?? "all" }, "Deployment pipeline starting");
 
     // ── STEP 1: Preparing ────────────────────────────────────────────────────
 
@@ -289,7 +296,9 @@ export class DeploymentOrchestrator {
     let backendUrl: string | undefined;
     let databaseUrl: string | undefined;
 
-    if (vercelCred) {
+    if (!runFrontend) {
+      await log(runId, "frontend", "info", "Frontend step skipped (not included in this run's scope)");
+    } else if (vercelCred) {
       await setStatus(runId, "deploying_frontend");
       await log(runId, "frontend", "info", "Deploying frontend to Vercel...", "Vercel");
 
@@ -336,7 +345,9 @@ export class DeploymentOrchestrator {
     // Render requires a valid GitHub/GitLab repo URL — it cannot create a service
     // without one. Skip this step and emit a clear advisory when no repo is linked.
 
-    if (renderCred && !repoUrl && !(repoOwner && repoName)) {
+    if (!runBackend) {
+      await log(runId, "backend", "info", "Backend step skipped (not included in this run's scope)");
+    } else if (renderCred && !repoUrl && !(repoOwner && repoName)) {
       await log(runId, "backend", "warning",
         "Skipping Render — no repository is connected to this project. " +
         "Link a GitHub repository via Repositories → Connect, then retry to deploy the backend.",
@@ -390,7 +401,9 @@ export class DeploymentOrchestrator {
     //   TargetDecision with provider !== "Neon" → different DB (MongoDB, MySQL…) → skip
     //   TargetDecision with provider === "Neon"  → proceed
 
-    if (neonCred) {
+    if (!runDatabase) {
+      await log(runId, "database", "info", "Database step skipped (not included in this run's scope)");
+    } else if (neonCred) {
       const dbDecision = targetResult?.database;
 
       if (dbDecision === null) {
