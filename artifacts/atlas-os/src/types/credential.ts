@@ -33,6 +33,20 @@ export const PROVIDER_DESCRIPTIONS: Record<CredentialProvider, string> = {
   neon: "Neon API key for serverless PostgreSQL provisioning",
 };
 
+export const PROVIDER_TOKEN_URLS: Record<CredentialProvider, string> = {
+  github: "https://github.com/settings/tokens/new?scopes=repo,read:org&description=Atlas+OS",
+  vercel: "https://vercel.com/account/tokens",
+  render: "https://dashboard.render.com/u/account/api-keys",
+  neon: "https://console.neon.tech/app/settings/api-keys",
+};
+
+export const PROVIDER_TOKEN_LABELS: Record<CredentialProvider, string> = {
+  github: "Generate token on GitHub →",
+  vercel: "Get token from Vercel →",
+  render: "Get API key from Render →",
+  neon: "Get API key from Neon →",
+};
+
 export const PROVIDER_COLORS: Record<CredentialProvider, string> = {
   github: "text-white",
   vercel: "text-white",
