@@ -95,6 +95,76 @@ export function normalizeName(name: string): string {
   return prefixed.slice(0, 63);
 }
 
+// ─── Org-key helper ───────────────────────────────────────────────────────────
+
+interface NeonOrg { id: string; name: string }
+interface NeonOrgsResponse { organizations: NeonOrg[] }
+
+/**
+ * Neon organization API keys require `org_id=<id>` on every project request.
+ *
+ * Resolution order:
+ *   1. `|org:<id>` suffix embedded in the token string by the user
+ *      (format: `<api_key>|org:<org_id>`)
+ *   2. GET /v2/organizations — tries multiple response field names
+ *   3. GET /v2/users/me — some account types return org membership here
+ *
+ * Returns the org_id string if resolved, or null if none found.
+ */
+async function resolveOrgId(
+  rawToken: string,
+  warn: (msg: string) => void,
+): Promise<{ orgId: string; cleanToken: string } | null> {
+  // ── 1. Embedded suffix ────────────────────────────────────────────────────
+  const suffixMatch = rawToken.match(/\|org:(org-[a-zA-Z0-9_-]+)$/);
+  if (suffixMatch) {
+    const orgId = suffixMatch[1];
+    const cleanToken = rawToken.replace(/\|org:[a-zA-Z0-9_-]+$/, "");
+    return { orgId, cleanToken };
+  }
+
+  // ── 2. GET /v2/organizations ──────────────────────────────────────────────
+  try {
+    const res = await retryFetch(
+      `${BASE}/organizations?limit=10`,
+      { headers: headers(rawToken) },
+      { provider: "Neon", warn, timeoutMs: TIMEOUT },
+    );
+    if (res.ok) {
+      const body = (await res.json()) as Record<string, unknown>;
+      // Neon may use different field names depending on API version
+      const orgs =
+        (body.organizations as NeonOrg[] | undefined) ??
+        (body.items       as NeonOrg[] | undefined) ??
+        (body.data        as NeonOrg[] | undefined) ??
+        (body.orgs        as NeonOrg[] | undefined) ??
+        [];
+      const orgId = Array.isArray(orgs) ? orgs[0]?.id : undefined;
+      if (orgId) return { orgId, cleanToken: rawToken };
+    }
+  } catch { /* fall through */ }
+
+  // ── 3. GET /v2/users/me ───────────────────────────────────────────────────
+  try {
+    const res = await retryFetch(
+      `${BASE}/users/me`,
+      { headers: headers(rawToken) },
+      { provider: "Neon", warn, timeoutMs: TIMEOUT },
+    );
+    if (res.ok) {
+      const body = (await res.json()) as Record<string, unknown>;
+      const orgs =
+        (body.orgs         as NeonOrg[] | undefined) ??
+        (body.organizations as NeonOrg[] | undefined) ??
+        [];
+      const orgId = Array.isArray(orgs) ? orgs[0]?.id : undefined;
+      if (orgId) return { orgId, cleanToken: rawToken };
+    }
+  } catch { /* fall through */ }
+
+  return null;
+}
+
 // ─── Connector ────────────────────────────────────────────────────────────────
 
 export class NeonConnector {
@@ -109,12 +179,36 @@ export class NeonConnector {
     try {
       const safeName = normalizeName(opts.projectName ?? "database");
 
-      // ── 1. List existing projects ────────────────────────────────────────────
+      // ── 1. List existing projects (with org-key fallback) ────────────────────
       log("info", `Looking up Neon projects for "${safeName}"...`);
 
-      const listRes = await rf(`${BASE}/projects?limit=100`, {
-        headers: headers(opts.token),
-      });
+      let listUrl = `${BASE}/projects?limit=100`;
+      let listRes = await rf(listUrl, { headers: headers(opts.token) });
+
+      // Organization API keys return 400 "org_id is required".
+      // Auto-resolve via embedded suffix, /v2/organizations, or /v2/users/me.
+      let activeToken = opts.token;
+      if (listRes.status === 400) {
+        let bodyText = "";
+        try { bodyText = await listRes.text(); } catch { /* ignore */ }
+        if (bodyText.includes("org_id is required")) {
+          log("info", "Organization API key detected — resolving org_id...");
+          const resolved = await resolveOrgId(opts.token, warn);
+          if (resolved) {
+            activeToken = resolved.cleanToken;
+            log("info", `Using organization ${resolved.orgId}`);
+            listUrl = `${BASE}/projects?limit=100&org_id=${resolved.orgId}`;
+            listRes = await rf(listUrl, { headers: headers(activeToken) });
+          } else {
+            const msg =
+              "Neon organization key detected but org_id could not be resolved automatically. " +
+              "Append |org:<your-org-id> to your Neon API key in the Vault " +
+              "(e.g. neon_key_xxx|org:org-abc123). Find your org_id at console.neon.tech → Organization Settings.";
+            log("error", msg);
+            return { success: false, message: msg, logs };
+          }
+        }
+      }
 
       if (!listRes.ok) {
         const msg =
@@ -143,14 +237,14 @@ export class NeonConnector {
         projectId = existing.id;
 
         // The list endpoint does not return connection_uri; use the dedicated endpoint.
-        connectionUri = await this.fetchConnectionUri(opts.token, projectId, log);
+        connectionUri = await this.fetchConnectionUri(activeToken, projectId, log);
       } else {
         // ── 2b. No matching project — provision a new one ─────────────────────
         log("info", `No matching Neon project found — provisioning "${safeName}"...`);
 
         const createRes = await rf(`${BASE}/projects`, {
           method: "POST",
-          headers: headers(opts.token),
+          headers: headers(activeToken),
           body: JSON.stringify({ project: { name: safeName, pg_version: 16 } }),
         }, PROVISION_TIMEOUT);
 
@@ -175,7 +269,7 @@ export class NeonConnector {
         if (!connectionUri) {
           // Edge case: creation body omitted connection_uris — fall back to dedicated endpoint.
           log("info", "Fetching connection URI from project endpoint...");
-          connectionUri = await this.fetchConnectionUri(opts.token, projectId, log);
+          connectionUri = await this.fetchConnectionUri(activeToken, projectId, log);
         }
       }
 

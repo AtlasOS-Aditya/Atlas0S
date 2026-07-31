@@ -63,7 +63,11 @@ export class CredentialService {
         headers: {
           Authorization: `Bearer ${plainValue}`,
           "User-Agent": "Atlas-OS/1.0",
-          Accept: "application/vnd.github+json",
+          // GitHub requires its own vendor media type; all other providers use JSON.
+          Accept:
+            cred.provider === "github"
+              ? "application/vnd.github+json"
+              : "application/json",
         },
         signal: AbortSignal.timeout(8000),
       });
@@ -85,12 +89,26 @@ export class CredentialService {
         return { success: true, message: msg, username };
       }
 
+      // Capture the response body for actionable error messages
+      let body = "";
+      try { body = await res.text(); } catch { /* ignore */ }
+
+      // Neon organization API keys return HTTP 400 "org_id is required" when the
+      // projects endpoint is called without an org_id. The key itself is valid —
+      // the connector handles org_id automatically at deploy time.
+      if (cred.provider === "neon" && res.status === 400 && body.includes("org_id is required")) {
+        const msg = "Connected to Neon API successfully (organization key — org_id will be resolved automatically)";
+        await credentialRepository.setTestResult(id, "valid", msg);
+        return { success: true, message: msg };
+      }
+
+      const bodySnippet = body.slice(0, 200);
       const msg =
         res.status === 401
           ? `Authentication failed — check your ${endpoint.label} token`
           : res.status === 403
             ? `Permission denied — token may lack required scopes`
-            : `${endpoint.label} returned HTTP ${res.status}`;
+            : `${endpoint.label} returned HTTP ${res.status}${bodySnippet ? `: ${bodySnippet}` : ""}`;
       await credentialRepository.setTestResult(id, "invalid", msg);
       return { success: false, message: msg };
     } catch (err: unknown) {

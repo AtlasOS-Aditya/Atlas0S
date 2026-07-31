@@ -100,7 +100,11 @@ export function AddCredentialModal({ onClose }: Props) {
             <div className="relative">
               <input
                 type={showValue ? "text" : "password"}
-                placeholder="Paste your token here"
+                placeholder={
+                  provider === "neon"
+                    ? "neon_key_… or neon_key_…|org:org-abc123"
+                    : "Paste your token here"
+                }
                 className="w-full bg-background border rounded-lg px-3 py-2 pr-10 text-sm font-mono focus:outline-none focus:ring-1 focus:ring-primary"
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
@@ -114,9 +118,27 @@ export function AddCredentialModal({ onClose }: Props) {
                 {showValue ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Stored encrypted. The raw value is never exposed in the UI.
-            </p>
+            {provider === "neon" ? (
+              <p className="text-xs text-muted-foreground">
+                Stored encrypted.{" "}
+                <span className="text-yellow-400/80">
+                  Organization key?
+                </span>{" "}
+                Append <code className="font-mono bg-muted px-1 rounded">|org:org-abc123</code> — find your org ID at{" "}
+                <a
+                  href="https://console.neon.tech/app/settings/organization"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary underline"
+                >
+                  Neon → Organization Settings
+                </a>.
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Stored encrypted. The raw value is never exposed in the UI.
+              </p>
+            )}
           </div>
 
           <div className="flex gap-3 pt-2">
