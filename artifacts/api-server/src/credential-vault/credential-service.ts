@@ -56,12 +56,25 @@ export class CredentialService {
     const plainValue = await credentialRepository.getDecryptedValue(id);
     if (!plainValue) return { success: false, message: "Could not read credential value" };
 
+    // Neon organization keys are stored as "<api_key>|org:<org_id>".
+    // Strip the suffix for the Authorization header and include org_id in the URL.
+    let testToken = plainValue;
+    let testUrl: string | undefined;
+    if (cred.provider === "neon") {
+      const m = plainValue.match(/^(.+?)\|org:([^\s]+)$/);
+      if (m) {
+        testToken = m[1];
+        testUrl = `https://console.neon.tech/api/v2/projects?limit=1&org_id=${m[2]}`;
+      }
+    }
+
     const endpoint = TEST_ENDPOINTS[cred.provider];
+    if (testUrl) (endpoint as { url: string }).url = testUrl;
 
     try {
       const res = await fetch(endpoint.url, {
         headers: {
-          Authorization: `Bearer ${plainValue}`,
+          Authorization: `Bearer ${testToken}`,
           "User-Agent": "Atlas-OS/1.0",
           // GitHub requires its own vendor media type; all other providers use JSON.
           Accept:
