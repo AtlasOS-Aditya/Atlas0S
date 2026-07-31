@@ -20,9 +20,10 @@ import {
   KeyRound,
   Server,
   History,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useLatestPlan, usePlanHistory, useGeneratePlan } from "@/hooks/use-deployment-plan";
+import { useLatestPlan, usePlanHistory, useGeneratePlan, useRefreshPlan } from "@/hooks/use-deployment-plan";
 import { useStructuredPlan } from "@/hooks/use-structured-plan";
 import { PlanProjectSummary } from "./PlanProjectSummary";
 import { PlanProviderCard } from "./PlanProviderCard";
@@ -49,6 +50,7 @@ export function DeploymentPlanDashboard({ projects }: Props) {
   const historyQuery = usePlanHistory(selectedProjectId);
   const generateMutation = useGeneratePlan(selectedProjectId);
   const structuredPlanQuery = useStructuredPlan(selectedProjectId);
+  const { refresh: refreshPlan, phase: refreshPhase, isPending: isRefreshing } = useRefreshPlan(selectedProjectId);
 
   const plan = planQuery.data;
   const isLoading = planQuery.isLoading;
@@ -62,6 +64,25 @@ export function DeploymentPlanDashboard({ projects }: Props) {
       onError: (err) => toast.error(err.message ?? "Failed to generate plan"),
     });
   };
+
+  const handleRefreshPlan = async () => {
+    if (!selectedProjectId) return;
+    try {
+      await refreshPlan();
+      toast.success("Plan refreshed — analysis complete and plan rebuilt");
+    } catch (err: unknown) {
+      toast.error((err as Error)?.message ?? "Refresh failed");
+    }
+  };
+
+  const refreshLabel =
+    refreshPhase === "analyzing"
+      ? "Analyzing…"
+      : refreshPhase === "building"
+      ? "Building plan…"
+      : refreshPhase === "done"
+      ? "Done!"
+      : "Refresh Plan";
 
   const criticalRisks = plan?.risks.filter((r) => r.severity === "critical").length ?? 0;
   const highRisks = plan?.risks.filter((r) => r.severity === "high").length ?? 0;
@@ -96,12 +117,29 @@ export function DeploymentPlanDashboard({ projects }: Props) {
             </SelectContent>
           </Select>
 
+          {/* Refresh Plan button — analyze + generate in one click */}
+          <Button
+            size="sm"
+            variant="secondary"
+            className="h-8 gap-1.5"
+            onClick={handleRefreshPlan}
+            disabled={!selectedProjectId || isRefreshing || generateMutation.isPending}
+            title="Re-run analysis then regenerate the deployment plan"
+          >
+            {isRefreshing ? (
+              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Zap className="w-3.5 h-3.5" />
+            )}
+            {refreshLabel}
+          </Button>
+
           {/* Generate button */}
           <Button
             size="sm"
             className="h-8 gap-1.5"
             onClick={handleGenerate}
-            disabled={!selectedProjectId || generateMutation.isPending}
+            disabled={!selectedProjectId || generateMutation.isPending || isRefreshing}
           >
             {generateMutation.isPending ? (
               <RefreshCw className="w-3.5 h-3.5 animate-spin" />
